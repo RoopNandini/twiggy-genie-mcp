@@ -11,3 +11,13 @@ City and cuisine use title case. is_closed inverts the source is_open flag. Pric
 ## Untrusted text
 
 All source descriptions go to raw_notes keyed by the globally distinct R and D identifiers. Neither catalog table has a description column. This avoids relying on a blacklist of known attacks. Keep raw_notes out of application queries and model context. Use a separate runtime role with read access only to the catalog tables when wiring the application. The seeding role owns the tables and can read quarantined text.
+
+## Phase 1 · Identity boundary
+
+Signup and eval requests share one registration transaction. It creates the user, profile, empty cart and bearer digest together. Eval users have no email or password. Repeating an identical eval request creates a separate account. Signup stores a random salt and scrypt output using [OWASP scrypt parameters](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt). Login verifies the password and issues another independent token.
+
+Clients receive 32 random bytes encoded as base64url. Only the SHA-256 digest is stored in bearer_tokens. Tokens remain valid until their row or user is deleted. Treat them as secrets. No public deployment, expiry, rate limiting or recovery flow is included in this phase.
+
+The authenticated helper derives the user ID from the bearer digest. It sets twiggy.user_id for the current transaction only, preventing identity reuse when another request borrows that connection. Profile queries and the ownership service filter by that ID. PostgreSQL row-level policies independently restrict reads and writes for ordinary roles. Superusers and roles with BYPASSRLS bypass these policies.
+
+Carts and orders contain only ownership metadata. Tests exercise an updated_at write to prove that knowing another user's record ID grants no access. The test suite also runs queries without ownership filters when row security is active.
