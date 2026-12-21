@@ -1,6 +1,7 @@
 # Twiggy + Genie MCP Commerce
 
 Start with the [Phase 0 walkthrough](docs/PHASE_0.md) for a file map, a worked example and verification steps.
+Continue with the [Phase 1 walkthrough](docs/PHASE_1.md) to trace a token, read the SQL and test two users side by side.
 
 Phase 1 adds account and eval identities to the Next.js API. The Python loader manages catalog data separately. Genie and MCP remain placeholders.
 
