@@ -1,5 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { blocked, diets } from "./safety";
+import { labels } from "./labels";
 import { AuthError, preferences } from "../auth";
 
 const centers: Record<string, [number, number]> = {
@@ -31,16 +33,10 @@ export const filters = z.strictObject({
   max_eta: z.coerce.number().int().positive().optional(),
 }).refine(f => (f.min_price ?? 0) <= (f.max_price ?? Infinity));
 
-const diets = {
-  jain: ["jain"], veg: ["jain", "veg"],
-  eggetarian: ["jain", "veg", "eggetarian"],
-  nonveg: ["jain", "veg", "eggetarian", "nonveg"],
-};
-
 export async function catalog(db: PoolClient, owner: string, f: z.infer<typeof filters>, restaurant?: string) {
   const { rows } = await db.query(`
     SELECT r.id, r.name, r.city, r.cuisine, r.rating::float8 AS rating,
-      r.lat, r.lng, r.is_closed, p.address, d.id AS dish_id, d.name AS dish_name,
+      r.lat, r.lng, r.is_closed, p.address, p.diet AS user_diet, p.allergens AS user_allergens, d.id AS dish_id, d.name AS dish_name,
       d.price, d.prep_minutes, d.diet, d.allergens, d.spice_level, d.rating::float8 AS dish_rating
     FROM profiles p JOIN restaurants r ON lower(r.city)=lower(p.city)
     JOIN dishes d ON d.restaurant_id=r.id
@@ -60,13 +56,21 @@ export async function catalog(db: PoolClient, owner: string, f: z.infer<typeof f
     travel_minutes: number; dishes: object[];
   }>();
   for (const row of rows) {
-    const { id, name, city, cuisine, rating, lat, lng, address, is_closed,
-      dish_id, dish_name, dish_rating, ...dish } = row;
+    if (blocked(row)) continue;
+    const { id, name, city, cuisine, rating, lat, lng, address } = row;
     const travel = travelMinutes(lat, lng, city, address);
-    const eta = dish.prep_minutes + travel;
+    const eta = row.prep_minutes + travel;
     if (f.max_eta !== undefined && eta > f.max_eta) continue;
-    if (!groups.has(id)) groups.set(id, { id, name, city, cuisine, rating, travel_minutes: travel, dishes: [] });
-    groups.get(id)!.dishes.push({ id: dish_id, name: dish_name, rating: dish_rating, ...dish, eta_minutes: eta });
+    if (!groups.has(id)) groups.set(id, {
+      id, name: labels.restaurant(name), city: labels.city(city), cuisine: labels.cuisine(cuisine),
+      rating, travel_minutes: travel, dishes: [],
+    });
+    groups.get(id)!.dishes.push({
+      id: row.dish_id, name: labels.dish(row.dish_name), rating: row.dish_rating,
+      diet: row.diet, allergens: row.allergens, spice_level: row.spice_level,
+      price: row.price, prep_minutes: row.prep_minutes, eta_minutes: eta,
+    });
   }
+  if (restaurant && !groups.size) throw new AuthError(409, "No compatible dishes");
   return [...groups.values()];
 }
