@@ -1,4 +1,4 @@
-# Phase 0 architecture
+# Twiggy + Genie architecture
 
 The TypeScript app reserves src/app/api for HTTP routes, src/app/mcp for the protocol endpoint, src/app/genie for the UI and src/domain for shared services. The Python process owns catalog ingestion. It uses DATABASE_URL from the environment or root .env. PG_SOCKET optionally supplies a local Unix socket path.
 
@@ -20,10 +20,18 @@ Clients receive 32 random bytes encoded as base64url. Only the SHA-256 digest is
 
 The authenticated helper derives the user ID from the bearer digest. It sets twiggy.user_id for the current transaction only, preventing identity reuse when another request borrows that connection. Profile queries and the ownership service filter by that ID. PostgreSQL row-level policies independently restrict reads and writes for ordinary roles. Superusers and roles with BYPASSRLS bypass these policies.
 
-Carts and orders contain only ownership metadata. Tests exercise an updated_at write to prove that knowing another user's record ID grants no access. The test suite also runs queries without ownership filters when row security is active.
+The identity migration establishes ownership before commerce fields are added. Tests exercise an updated_at write to prove that knowing another user's record ID grants no access. The test suite also runs queries without ownership filters when row security is active.
 
 ## Phase 2 · Commerce and simulated time
 
 The [Phase 2 walkthrough](docs/PHASE_2.md) traces search, menus, cart edits, checkout, tracking and cancellation. Every route uses the Phase 1 bearer transaction. Search combines dish-level constraints and computes travel from coordinates or a city reference point. Catalog queries select explicit columns and exclude raw_notes.
 
-Cart writes serialize on the owner's cart row. Checkout also takes shared locks on the restaurant, dishes and profile while checking availability and pricing. It atomically saves an order snapshot and empties the cart. A transaction rollback preserves the cart. Order reads and cancellation lock the same owner-scoped order row. Each tick catches up from placed_at using the database clock, with 15 seconds per stage. Cancellation closes when preparation begins. This local simulation has no payment or confirmation step.
+Cart writes serialize on the owner's cart row. Checkout also takes shared locks on the restaurant, dishes and profile while checking availability and pricing. It atomically saves an order snapshot and empties the cart. A transaction rollback preserves the cart. Order reads and cancellation lock the same owner-scoped order row. Each tick catches up from placed_at using the database clock, with 15 seconds per stage. Cancellation closes when preparation begins. Orders are simulated and no money changes hands.
+
+## Checkout authorization
+
+The [checkout guide](docs/PHASE_3.md) covers the request sequence and rejection cases. All commerce routes use the authenticated transaction. The shared safety policy checks catalog diet categories and allergen tags against the stored profile. Search can narrow those choices. Cart writes, preview, reconfirmation and placement recheck current data. Unknown allergen tags fail closed. The service omits descriptions and restricts display names to the reviewed v1 vocabulary.
+
+A customer can change the cart between a preview and a later request. A language model cannot establish that the approved order still matches the current cart. The server issues a random confirmation_id with a five-minute lifetime. The row binds the authenticated user to a SHA-256 digest of the cart revision, sorted lines, computed totals, ETA and profile. Edits increment the revision even if a later edit restores the same contents.
+
+For totals over ₹2,000 a separate request must explicitly confirm the exact amount before placement. The client is responsible for collecting that approval from the customer. The server checks the record again when consuming it. The guarded update, order insertion and cart clearing commit or roll back together. Concurrent requests serialize on the same cart. Expired and consumed records cannot authorize an order.

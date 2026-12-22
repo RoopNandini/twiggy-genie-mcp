@@ -1,6 +1,6 @@
 # Phase 2 · From a menu to a simulated delivery
 
-Trace one Mysore Masala Dosa through the API. The [Phase 1 identity](PHASE_1.md) determines whose city, cart and order the server uses. All orders here are local simulations. This phase has no payment, confirmation gate or dietary enforcement. A search filter only narrows results.
+Trace one Mysore Masala Dosa through the API. The [Phase 1 identity](PHASE_1.md) determines whose city, cart and order the server uses. All orders here are local simulations. Phase 3 added mandatory previews and profile checks. The example below includes those updates. See the [checkout guide](PHASE_3.md) for the approval rules.
 
 ## Read these files in order
 
@@ -41,7 +41,7 @@ twiggy_api "$API/restaurants/R001/menu" | python3 -m json.tool
 Look for D0001. It costs ₹343. With an empty address, the estimated travel time is 25 minutes from R001 to the Bengaluru reference point. Ten minutes of prep makes a 35-minute ETA.
 
 - Search uses the profile city and excludes closed restaurants. Cuisine matches case-insensitively. min_rating applies to restaurants. min_price, max_price, diet and max_eta must match the same dish. Boundaries are inclusive.
-- Jain matches Jain dishes. Veg includes Jain. Eggetarian also includes egg. Nonveg allows all four categories. Omitting diet skips that filter.
+- Jain matches Jain dishes. Veg includes Jain. Eggetarian also includes egg. Nonveg allows all four categories. Omitting diet keeps the profile restrictions.
 - For a precise destination, use a profile address formatted as latitude,longitude. Other addresses use the city center. Travel uses straight-line distance on a sphere, at 20 km/h rounded up to whole minutes. This approximation does not account for traffic. Multiple dishes cook in parallel, so the cart uses the longest prep time plus one trip.
 
 ### Change the cart
@@ -57,7 +57,15 @@ POST adds units. PUT sets the quantity. Expect ₹686 followed by ₹343. PUT wi
 ### Place and track an order
 
 ```sh
-ORDER=$(twiggy_api -X POST "$API/orders" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).id')
+PREVIEW=$(twiggy_api -X POST "$API/orders/preview")
+printf '%s\n' "$PREVIEW" | python3 -m json.tool
+```
+
+After reviewing the ₹343 preview, submit the confirmation ID.
+
+```sh
+ID=$(printf '%s' "$PREVIEW" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).confirmation_id')
+ORDER=$(twiggy_api -d "{\"confirmation_id\":\"$ID\"}" "$API/orders" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).id')
 twiggy_api "$API/orders/$ORDER"
 twiggy_api "$API/cart"
 ```
@@ -77,7 +85,7 @@ Tracking or cancelling advances the stored status to the current stage. No backg
 ```sh
 twiggy_api -i -X POST "$API/orders/$ORDER/cancel"
 twiggy_api "$API/orders/$ORDER"
-unset TOKEN ORDER API
+unset TOKEN ORDER API PREVIEW ID
 unset -f twiggy_api
 ```
 

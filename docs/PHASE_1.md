@@ -131,7 +131,7 @@ The update returns Delhi. Ravi's request still returns Pune. Clearing the shell 
 
 ## 5. Read the tests as examples
 
-Run the [test database setup](../README.md#phase-1--accounts-and-profiles) once. Then run the suite with your local test URL.
+Run the [test database setup](../README.md#verification) once. Then run the suite with your local test URL.
 
 ```sh
 TEST_DATABASE_URL=postgresql://localhost:5432/twiggy_test npm test
