@@ -1,6 +1,6 @@
 // Only reviewed v1 labels can reach commerce responses. Free-form descriptions
 // stay in raw_notes. Unknown or modified labels are replaced, never interpreted.
-const dishes = new Set([
+export const dishes = new Set([
   "Aloo Paratha", "Bhel Puri", "Butter Chicken", "Chettinad Chicken", "Chicken Kathi Roll",
   "Chilli Paneer", "Chocolate Brownie", "Chole Bhature", "Crab Masala", "Dabeli",
   "Dal Makhani", "Egg Biryani", "Egg Fried Rice", "Fish Fry", "Fruit Custard",

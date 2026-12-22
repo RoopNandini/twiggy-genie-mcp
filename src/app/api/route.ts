@@ -1,3 +1,3 @@
 export function GET() {
-  return Response.json({ service: "twiggy-genie", phase: 4 });
+  return Response.json({ service: "twiggy-genie", phase: 5 });
 }

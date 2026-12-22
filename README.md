@@ -4,7 +4,7 @@ Twiggy is a food-ordering API that searches restaurant menus, manages individual
 
 The local API runs on **Next.js, TypeScript, and PostgreSQL**. Python loads the catalog and runs HTTP regression tests. The sample dataset contains 120 restaurants and 3,000 dishes across six Indian cities.
 
-REST and Model Context Protocol (MCP) clients share the same user profiles, carts and order history. Orders are simulated. The Genie chat interface is still under development.
+Genie, the REST API and Model Context Protocol (MCP) clients share the same user profiles, carts and order history. Genie displays tool calls alongside the conversation and streams delivery updates to the browser.
 
 ## Local setup
 
@@ -28,6 +28,15 @@ npm run dev
 ```
 
 The loader downloads [Twiggy v1](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies the archive checksum, and caches it under `data/`. Repeating the import with unchanged data should report `changed=0` for each table.
+
+## Order with Genie
+
+Open [Genie](http://localhost:3000/genie) after starting the server. A new browser session starts with a vegetarian guest profile in Bengaluru, a ₹500 budget and no recorded allergens. Set your preferences before searching or supply an existing bearer token in the preferences panel.
+
+Try `Show me dosa under ₹400`, then `add the first one` and `make it two`. Genie asks one question when a selection is unclear. A specific selection updates the cart and opens a preview. Only a standalone `yes` in response to that preview can place the simulated order. Above ₹2,000, Genie asks for a second `yes` tied to the total. The server checks the preview against the current cart to prevent stale or repeated approvals.
+
+Watch the tracker advance, then try `show my usual`. Genie suggests a frequently ordered dish from your non-cancelled orders. The [Genie guide](docs/PHASE_5.md) explains how to inspect the trace, test checkout and configure optional model-assisted search. Local matching works without an API key.
+
 
 ## Try an order
 
@@ -113,10 +122,11 @@ npm run typecheck
 npm run build
 ```
 
-Run the MCP and HTTP regression suites against a running local server with the v1 catalog. Both create test accounts and simulated orders in the server’s database. The MCP suite runs Inspector and the TypeScript SDK client.
+Run the MCP, Genie and Python regression suites against a running local server with the v1 catalog. These tests create accounts and simulated orders in the server’s database. The MCP suite runs Inspector and the TypeScript SDK client.
 
 ```sh
 npm run test:mcp
+npm run test:genie
 .venv/bin/python -m unittest discover -s py/tests -v
 ```
 
@@ -128,3 +138,4 @@ npm run test:mcp
 - [Commerce API and delivery simulator](docs/PHASE_2.md)
 - [Checkout guardrails](docs/PHASE_3.md)
 - [MCP client guide](docs/PHASE_4.md)
+- [Genie chat and live tracking](docs/PHASE_5.md)

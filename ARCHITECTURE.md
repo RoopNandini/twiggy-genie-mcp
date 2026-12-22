@@ -43,3 +43,17 @@ The [Streamable HTTP route](src/app/mcp/route.ts) creates a stateless SDK server
 [Tool registration](src/mcp/server.ts) captures only the authorized transaction function for that request. It never accepts an owner ID from tool arguments. Each invocation sets the transaction-local PostgreSQL owner before calling the same service used by the REST routes. Domain exceptions roll back writes before the adapter converts them to tool errors. A malformed token is rejected at the HTTP layer.
 
 The eight tools share the existing checkout protocol. For high-value orders, a second preview_order invocation records explicit approval of the original ID and total through the reconfirmation service. Only place_order can consume that ID. See the [Inspector walkthrough](docs/PHASE_4.md) for the wire-level example.
+
+## Genie conversation and checkout
+
+The [chat route](src/app/api/genie/route.ts) authenticates each turn, validates the message and streams newline-delimited JSON. The browser receives tool events during execution, then reply text and a final cart snapshot after commit. If a tool fails, the transaction rolls back. A trace records attempted calls, so the final snapshot determines the displayed cart.
+
+[Search interpretation](src/genie/search.ts) extracts explicit constraints locally. When enabled, an optional chat completions endpoint receives selected unrecognized messages before the transaction starts. Its strict schema accepts only dish, cuisine, maximum price and maximum ETA. Invalid output or a timeout falls back to local matching. The model has no tool access.
+
+The [agent](src/genie/agent.ts) locks the user's conversation row for each turn. It asks one question when the target is unclear, resolves references such as “first” against the last choices and uses the last edited dish for “make it two”. An in-process MCP client calls the same eight tools as the HTTP server under the authenticated transaction. Quantity changes and clearing use the shared cart service directly. The trace labels these as `cart.set` and `cart.clear`.
+
+A preview stores the actual `confirmation_id` in server-side state. The browser gets a random reply identifier. An exact `yes` after trimming and case folding must match the current prompt through that identifier. A high total rotates the identifier and requests separate approval. Database checks enforce ownership, expiry, cart integrity and single use even if two replies arrive together. Keeping these checks in code prevents a generated reply from authorizing a purchase.
+
+PostgreSQL stores search context, choices, dish focus and pending approval under row-level security. The message history stays in React state. A query ranks dishes by appearances in non-cancelled orders for this account, breaking ties by recency. Current profile and catalog checks still apply.
+
+The browser opens an authenticated [Server-Sent Events stream](src/app/api/genie/[id]/events/route.ts) using fetch so the bearer token stays in the request header. The server reads the order every 1.5 seconds, releases the database connection between reads and pushes each changed stage. Delivery, cancellation or disconnection ends the stream.
