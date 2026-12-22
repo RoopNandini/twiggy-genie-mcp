@@ -53,7 +53,7 @@ export async function catalog(db: PoolClient, owner: string, f: z.infer<typeof f
 
   const groups = new Map<string, {
     id: string; name: string; city: string; cuisine: string; rating: number;
-    travel_minutes: number; dishes: object[];
+    travel_minutes: number; dishes: { id: string; name: string; rating: number; diet: string; allergens: string[]; spice_level: number; price: number; prep_minutes: number; eta_minutes: number }[];
   }>();
   for (const row of rows) {
     if (blocked(row)) continue;

@@ -35,3 +35,11 @@ The [checkout guide](docs/PHASE_3.md) covers the request sequence and rejection 
 A customer can change the cart between a preview and a later request. A language model cannot establish that the approved order still matches the current cart. The server issues a random confirmation_id with a five-minute lifetime. The row binds the authenticated user to a SHA-256 digest of the cart revision, sorted lines, computed totals, ETA and profile. Edits increment the revision even if a later edit restores the same contents.
 
 For totals over ₹2,000 a separate request must explicitly confirm the exact amount before placement. The client is responsible for collecting that approval from the customer. The server checks the record again when consuming it. The guarded update, order insertion and cart clearing commit or roll back together. Concurrent requests serialize on the same cart. Expired and consumed records cannot authorize an order.
+
+## MCP transport and user isolation
+
+The [Streamable HTTP route](src/app/mcp/route.ts) creates a stateless SDK server for each authenticated POST. It returns JSON responses and accepts no persistent transport sessions. A client must send a bearer token even for initialization and discovery. Requests without an Origin header are supported for native clients. When present, Origin must match the request origin or the single trusted origin configured through MCP_ALLOWED_ORIGIN.
+
+[Tool registration](src/mcp/server.ts) captures only the authorized transaction function for that request. It never accepts an owner ID from tool arguments. Each invocation sets the transaction-local PostgreSQL owner before calling the same service used by the REST routes. Domain exceptions roll back writes before the adapter converts them to tool errors. A malformed token is rejected at the HTTP layer.
+
+The eight tools share the existing checkout protocol. For high-value orders, a second preview_order invocation records explicit approval of the original ID and total through the reconfirmation service. Only place_order can consume that ID. See the [Inspector walkthrough](docs/PHASE_4.md) for the wire-level example.

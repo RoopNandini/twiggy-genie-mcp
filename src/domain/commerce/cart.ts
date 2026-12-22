@@ -69,8 +69,8 @@ export async function changeCart(db: PoolClient, owner: string, mode: "add" | "s
 }
 
 const highValue = 2000;
-const confirmation = z.strictObject({ confirmation_id: z.uuid() });
-const extraApproval = confirmation.extend({
+export const confirmation = z.strictObject({ confirmation_id: z.uuid() });
+export const extraApproval = confirmation.extend({
   confirmed: z.literal(true),
   confirmed_total: z.int().positive(),
 });

@@ -4,11 +4,11 @@ Twiggy is a food-ordering API that searches restaurant menus, manages individual
 
 The local API runs on **Next.js, TypeScript, and PostgreSQL**. Python loads the catalog and runs HTTP regression tests. The sample dataset contains 120 restaurants and 3,000 dishes across six Indian cities.
 
-**Current scope** — The REST API supports ordering from search through cancellation. Orders are simulated. The Genie chat interface and MCP transport are not available yet.
+REST and Model Context Protocol (MCP) clients share the same user profiles, carts and order history. Orders are simulated. The Genie chat interface is still under development.
 
 ## Local setup
 
-Install Node.js 22.9 or later, npm, Python 3.10 or later, and PostgreSQL with the `createdb` utility. Start PostgreSQL before running the commands below.
+Install Node.js 26.12.1 or later, npm, Python 3.10 or later, and PostgreSQL with the `createdb` utility. The bundled Inspector also supports Node.js 22.23.4+ and 24.22.1+ within those major versions. Start PostgreSQL before running the commands below.
 
 ```sh
 npm ci
@@ -61,7 +61,20 @@ unset -f twiggy_api
 
 A successful request returns HTTP 201 and an order in the `PLACED` state. The final request retrieves the order with the same account’s bearer token.
 
-## API reference
+## MCP server
+
+Connect to `http://localhost:3000/mcp` using Streamable HTTP. Send `Authorization: Bearer <token>` on every request, including initialization and discovery. Tokens issued by `POST /api/eval/token`, signup and login work with both interfaces.
+
+| Operation | MCP tools |
+|---|---|
+| Discover restaurants and dishes | `search_restaurants`, `get_menu` |
+| Manage a cart | `add_to_cart`, `view_cart` |
+| Review and submit an order | `preview_order`, `place_order` |
+| Check or cancel an order | `track_order`, `cancel_order` |
+
+The [MCP client guide](docs/PHASE_4.md) includes an Inspector example, the tool arguments and the additional approval step for orders above ₹2,000.
+
+## REST API reference
 
 Send JSON request bodies. The first three routes issue bearer tokens. All other routes below require `Authorization: Bearer <token>`.
 
@@ -100,9 +113,10 @@ npm run typecheck
 npm run build
 ```
 
-Run the HTTP regression suite against a running local server with the v1 catalog. It creates test accounts and simulated orders in the server's database.
+Run the MCP and HTTP regression suites against a running local server with the v1 catalog. Both create test accounts and simulated orders in the server’s database. The MCP suite runs Inspector and the TypeScript SDK client.
 
 ```sh
+npm run test:mcp
 .venv/bin/python -m unittest discover -s py/tests -v
 ```
 
@@ -113,3 +127,4 @@ Run the HTTP regression suite against a running local server with the v1 catalog
 - [Authentication and profile isolation](docs/PHASE_1.md)
 - [Commerce API and delivery simulator](docs/PHASE_2.md)
 - [Checkout guardrails](docs/PHASE_3.md)
+- [MCP client guide](docs/PHASE_4.md)

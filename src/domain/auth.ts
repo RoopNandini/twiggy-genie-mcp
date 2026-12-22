@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { setOwner, transaction } from "./db";
+import { pool, setOwner, transaction } from "./db";
 
 const text = z.string().trim().min(1).max(100);
 export const preferences = z.strictObject({
@@ -80,14 +80,22 @@ export async function login({ email, password }: z.output<typeof loginInput>) {
   });
 }
 
-export async function authenticated<T>(request: Request, work: (db: PoolClient, id: string) => Promise<T>) {
+// Authenticate protocol requests even when they only initialize or list tools.
+// Each invocation receives its own transaction, including calls in a single batch.
+export async function authorize(request: Request) {
   const token = /^Bearer ([\w-]{43})$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) throw new AuthError(401, "Bearer token required");
-  return transaction(async db => {
-    const { rows: [owner] } = await db.query(
-      "SELECT user_id FROM bearer_tokens WHERE token_hash=$1", [digest(token)]);
-    if (!owner) throw new AuthError(401, "Invalid bearer token");
-    await setOwner(db, owner.user_id);
-    return work(db, owner.user_id);
-  });
+  const { rows: [owner] } = await pool().query<{ user_id: string }>(
+    "SELECT user_id FROM bearer_tokens WHERE token_hash=$1", [digest(token)]);
+  if (!owner) throw new AuthError(401, "Invalid bearer token");
+  return <T>(work: (db: PoolClient, id: string) => Promise<T>) =>
+    transaction(async db => {
+      await setOwner(db, owner.user_id);
+      return work(db, owner.user_id);
+    });
+}
+
+export async function authenticated<T>(request: Request, work: (db: PoolClient, id: string) => Promise<T>) {
+  const run = await authorize(request);
+  return run(work);
 }
