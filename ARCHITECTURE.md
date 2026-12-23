@@ -57,3 +57,11 @@ A preview stores the actual `confirmation_id` in server-side state. The browser 
 PostgreSQL stores search context, choices, dish focus and pending approval under row-level security. The message history stays in React state. A query ranks dishes by appearances in non-cancelled orders for this account, breaking ties by recency. Current profile and catalog checks still apply.
 
 The browser opens an authenticated [Server-Sent Events stream](src/app/api/genie/[id]/events/route.ts) using fetch so the bearer token stays in the request header. The server reads the order every 1.5 seconds, releases the database connection between reads and pushes each changed stage. Delivery, cancellation or disconnection ends the stream.
+
+## Evaluating a conversation
+
+[The Python harness](py/evals.py) reads the checksum-verified catalog and sample intents through the seeder. It creates a separate identity through POST /api/eval/token for each case. It sends the original user text to POST /api/genie and uses the same bearer token at /mcp to inspect the cart and track any placed order. The evaluator selects the first eligible suggestion and supplies explicit approval only after checking the preview. It never reads confirmation IDs from the database.
+
+The expected choices come from a separate Python filter over the normalized dataset. It checks availability, profile restrictions, the requested food, budget and applicable timing constraints. A missing match requires a search and a question with no cart change. This avoids rewarding an agent that refuses every request. The [evaluation guide](docs/PHASE_6.md) describes how additional fixtures exercise paths the original catalog cannot reach.
+
+The first run exposed a budget error. “Maximum spend 300 rupees” left the search uncapped because the parser skipped the intervening noun. The [search parser](src/genie/search.ts) now recognizes spend, budget and price after max or maximum. Checking every displayed price caught the ₹343 suggestion even though the top result was within budget. The same case then passed with a highest price of ₹286.

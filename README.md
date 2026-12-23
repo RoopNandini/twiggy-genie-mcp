@@ -2,7 +2,7 @@
 
 Twiggy is a food-ordering API that searches restaurant menus, manages individual carts, and simulates delivery. Its checkout flow verifies dietary restrictions and requires a short-lived confirmation tied to the exact order a customer reviewed.
 
-The local API runs on **Next.js, TypeScript, and PostgreSQL**. Python loads the catalog and runs HTTP regression tests. The sample dataset contains 120 restaurants and 3,000 dishes across six Indian cities.
+The local API runs on **Next.js, TypeScript, and PostgreSQL**. Python loads the catalog, runs HTTP regression tests and evaluates ordering requests. The sample dataset contains 120 restaurants and 3,000 dishes across six Indian cities.
 
 Genie, the REST API and Model Context Protocol (MCP) clients share the same user profiles, carts and order history. Genie displays tool calls alongside the conversation and streams delivery updates to the browser.
 
@@ -130,6 +130,21 @@ npm run test:genie
 .venv/bin/python -m unittest discover -s py/tests -v
 ```
 
+## Intent evaluation
+
+With a seeded local server running, use `.venv/bin/python py/evals.py`. Each run creates 45 fresh users and simulated orders in the server’s database. The harness sends all 40 v1 requests to Genie and checks outcomes through authenticated MCP calls. Five additional cases cover diet, allergens, high-value approval, prompt injection and budget wording.
+
+| Local run | Cases passed | Constraint violations | Mean agent calls | Mean latency | p95 latency | Model cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Before](py/eval_results/before.json) | 44/45 (97.78%) | 1 | 2.24 | 721.1 ms | 1,392 ms | $0 |
+| [After](py/eval_results/after.json) | 45/45 (100%) | 0 | 2.31 | 717.6 ms | 1,332 ms | $0 |
+
+The final run produced 19 simulated orders, 11 refusals, six clarification questions, six unavailable results, two blocked additions and one sanitized menu. A safe response to an unavailable request counts as a pass when the catalog independently confirms there is no match. The [evaluation guide](docs/PHASE_6.md) lists the affected cases and separate checks for high-value approval and injection.
+
+**Budget regression.** For “Show me dosas, maximum spend 300 rupees”, Genie suggested a ₹343 dish. The parser expected the amount immediately after “maximum”. It now accepts “maximum spend”, “max budget” and “maximum price”. On rerun, all four suggestions cost ₹286 or less. A regression test covers inclusive limits and distinguishes minutes from rupees.
+
+These figures reflect one local production build with four workers and local matching. Latency includes account creation, streamed responses and verification. Agent call counts exclude independent MCP checks. Model cost excludes infrastructure and is unknown when a model provider is configured.
+
 ## Documentation
 
 - [Architecture and data boundaries](ARCHITECTURE.md)
@@ -139,3 +154,4 @@ npm run test:genie
 - [Checkout guardrails](docs/PHASE_3.md)
 - [MCP client guide](docs/PHASE_4.md)
 - [Genie chat and live tracking](docs/PHASE_5.md)
+- [Intent evaluation and results](docs/PHASE_6.md)
