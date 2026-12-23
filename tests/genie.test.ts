@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { interpret, parseSearch } from "../src/genie/search";
 
+test("maximum spend is an inclusive rupee limit independent of delivery time", () => {
+  assert.equal(parseSearch("Show me dosas, maximum spend 300 rupees").max_price, 300);
+  assert.equal(parseSearch("max budget of Rs. 1,200").max_price, 1200);
+  assert.equal(parseSearch("maximum 30 minutes").max_price, undefined);
+  assert.equal(parseSearch("under 300").max_price, 299);
+});
+
 test("refining a search preserves exclusions and separates minutes from money", () => {
   const first = parseSearch("two dosas without egg within 30 minutes");
   assert.equal(first.max_price, undefined);

@@ -56,7 +56,8 @@ export function parseSearch(message: string, hint: Hint = {}, previous?: Search)
   const diet = /\bjain\b/.test(text) ? "jain" : /\beggetarian\b/.test(text) ? "eggetarian" :
     /\bnon[ -]?veg/.test(text) ? "nonveg" : /\bveg(etarian)?\b/.test(text) ? "veg" : undefined;
   const eta = text.match(/(\d+)\s*(?:minutes?|mins?)\b/);
-  const money = text.match(/(?:under|below|up to|less than|budget(?: of)?|within|maximum|max)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*min)/) ?? text.match(/₹\s*(\d+)/);
+  const money = text.match(/\b(?:under|below|up to|less than|budget(?: of)?|within|max(?:imum)?(?: (?:spend|budget|price)(?: of)?)?)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*min)/)
+    ?? text.match(/₹\s*(\d+)/);
   const rating = text.match(/(?:rating|rated)\s*(?:above|over|at least)?\s*([0-5](?:\.\d)?)/);
   const qty = text.match(new RegExp("^(?:please )?(?:(?:order|add|get|bring)(?: me)? )?("+numberWord+") (?!mins?\\b|minutes?\\b)(?=[a-z])")) ??
     text.match(new RegExp("for ("+numberWord+")\\b"));
