@@ -242,3 +242,19 @@ test("order history and reorder are private, preserve a nonempty cart and requir
   assert.match((await say(a,command)).error,/diet/i);
   assert.equal((await (await api("cart",a)).json()).total,0);
 });
+
+test("Hinglish search, allergy, selection and literal consent", async ()=>{
+  const a=await guest();
+  const selection=await say(a,"mujhe dosa 500 ke andar dikhao bina moongfali ke");
+  assert.ok(selection.choices?.length);
+  for(const c of selection.choices) {
+    assert.match(c.name,/dosa/i);
+    assert.ok(c.price<=500 && !c.allergens.includes("peanut"));
+  }
+  const review=await say(a,"pehla wala add kar do");
+  assert.ok(review.approval);
+  const check=await say(a,"haan",review.approval);
+  assert.ok(check.approval && !check.order);
+  assert.ok((await say(a,"yes",check.approval)).order);
+  assert.ok((await say(a,"mera order kaha hai")).tools.includes("track_order"));
+});

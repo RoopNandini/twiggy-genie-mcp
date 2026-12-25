@@ -255,7 +255,7 @@ export default function Genie() {
           {!turns.length ? <div className="welcome">
             <Dumpling/>
             <h1>What are you <em>craving?</em></h1>
-            <p>I’m Genie. Tell me what sounds good and I’ll find a match.</p>
+            <p>Try “dosa dikhao 300 ke andar” or ask in English.</p>
             <div className="ideas">{ideas.map(([title,subtitle,prompt], i) =>
               <button disabled={disabled} key={title} onClick={() => send(prompt)}><Food kind={i}/><span><strong>{title}</strong><small>{subtitle}</small></span></button>)}</div>
             {favorite && <button className="again" disabled={disabled} onClick={() => send("Show my usual")}><Star size={15}/> From your orders · {favorite}</button>}

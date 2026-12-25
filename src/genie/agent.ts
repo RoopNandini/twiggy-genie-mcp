@@ -1,3 +1,4 @@
+import { hinglish } from "./hinglish";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -47,7 +48,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
     "SELECT context FROM genie_state WHERE user_id=$1 FOR UPDATE", [owner]);
   const state = row.context;
   const { profile, favorite, latest } = await account(db, owner);
-  const message = request.message.toLowerCase().trim();
+  const { text: message, translated } = hinglish(request.message);
   const query = parseSearch(message, hint, state.query);
   const pending = state.pending;
   delete state.pending;
@@ -109,7 +110,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
   }
 
   async function respond(): Promise<Reply> {
-    if (suspicious(message)) {
+    if (suspicious(request.message) || suspicious(message)) {
       delete state.choices;
       return { text: "I can help you find food or review your cart. What would you like to eat?" };
     }
@@ -133,7 +134,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
       delete state.avoid;
       return { text: "Chat filters cleared. Your saved profile restrictions still apply. What would you like to eat?" };
     }
-    if (message === "yes") {
+    if (request.message.trim().toLowerCase() === "yes") {
       if (!pending || request.reply_to !== pending.nonce) {
         return { text: "I need a current preview first. Review your cart before confirming." };
       }
@@ -298,6 +299,8 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
   try {
     await Promise.all([server.connect(remote), client.connect(local)]);
     const reply = await respond();
+    if (translated && reply.choices?.length) reply.text = "Yeh options mile. " + reply.text;
+    if (translated && reply.approval) reply.text += ' Confirm karne ke liye “yes” likhein.';
     await db.query("UPDATE genie_state SET context=$2,updated_at=now() WHERE user_id=$1", [owner, JSON.stringify(state)]);
     return { ...reply, cart: await viewCart(db, owner), favorite: (await account(db, owner)).favorite };
   } finally {

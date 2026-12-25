@@ -1,3 +1,4 @@
+import { hinglish } from "@/genie/hinglish";
 import { AuthError, authenticated, authorize } from "@/domain/auth";
 import { viewCart } from "@/domain/commerce/cart";
 import { account, input, turn } from "@/genie/agent";
@@ -25,8 +26,9 @@ export async function POST(request: Request) {
           if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         };
         try {
-          const local = parseSearch(data.message);
-          const canSuggest = !local.dish && !local.cuisine && !local.restaurant && !local.mode &&
+          const normalized = hinglish(data.message);
+          const local = parseSearch(normalized.text);
+          const canSuggest = !normalized.translated && !local.dish && !local.cuisine && !local.restaurant && !local.mode &&
             !local.exclude?.length && !local.avoid.length && !local.indian &&
             !/\b(yes|no|track|cancel|add|remove|set|make|review|checkout|clear|preview|order|reorder|replace|cart|place|first|second|third|fourth|usual|allerg\w*|d\d{4})\b/i.test(data.message);
           const hint = canSuggest ? await interpret(data.message) : {};
