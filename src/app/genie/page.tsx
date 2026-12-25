@@ -13,6 +13,7 @@ import { Voice } from "./voice";
 import "./voice.css";
 import "./genie.css";
 import "./market.css";
+import { GroupButton } from "./group";
 
 type Turn = { ask: string; text: string; traces: Trace[]; choices?: Choice[]; review?: boolean };
 const ideas = [
@@ -164,6 +165,7 @@ export default function Genie() {
 
   function session(key?: string) {
     sessionStorage.removeItem("twiggy.saved");
+    sessionStorage.removeItem("twiggy.group");
     navigate("Explore");
     dialog.current?.querySelector("form")?.reset();
     if (key) sessionStorage.setItem(storage,key);
@@ -239,6 +241,7 @@ export default function Genie() {
           const Icon = [Compass,Heart,ReceiptText][i];
           return <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => navigate(key)}><Icon size={17}/>{key}</button>;
         })}
+        <GroupButton key={token} token={token} disabled={disabled} review={()=>{setApproval(undefined); void send("Review cart");}}/>
       </nav>
       <button aria-describedby="cartCount" className="cartBtn" onClick={() => setMobileCart(true)} aria-label="Open cart"><ShoppingBag size={18}/><span>Cart</span><b id="cartCount" aria-live="polite">{count}</b></button>
       <button className="accountBtn" disabled={busy} aria-label="Preferences" onClick={() => dialog.current?.showModal()}><UserRound size={21}/></button>

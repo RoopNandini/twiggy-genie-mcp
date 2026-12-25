@@ -1,3 +1,4 @@
+import { groupReview } from "./groupSafety";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { blocked, requireSafe } from "./safety";
@@ -42,7 +43,10 @@ export async function changeCart(db: PoolClient, owner: string, mode: "add" | "s
   dishId?: string, quantity = 0) {
   await lockCart(db, owner);
   if (mode === "clear") {
+    await db.query("UPDATE meal_groups SET state='open' WHERE host=$1 AND state='review'",[owner]);
     await db.query("DELETE FROM cart_items WHERE user_id=$1", [owner]);
+  } else if ((await db.query("SELECT 1 FROM meal_groups WHERE host=$1 AND state='review'",[owner])).rowCount) {
+    throw new AuthError(409,"Group locked. Clear your cart to reopen the group for edits.");
   } else if (mode === "set" && quantity === 0) {
     await db.query("DELETE FROM cart_items WHERE user_id=$1 AND dish_id=$2", [owner, dishId]);
   } else {
@@ -83,7 +87,8 @@ async function snapshot(db: PoolClient, owner: string) {
   // readCart holds shared locks on the profile and current catalog rows.
   const { rows: [profile] } = await db.query(
     "SELECT address,city,diet,allergens,default_budget FROM profiles WHERE user_id=$1", [owner]);
-  const hash = createHash("sha256").update(JSON.stringify({ revision, cart, profile })).digest();
+  const group = await groupReview(db,owner);
+  const hash = createHash("sha256").update(JSON.stringify({ revision, cart, profile, group })).digest();
   return { cart, hash };
 }
 
@@ -126,6 +131,7 @@ export async function checkout(db: PoolClient, owner: string, input: unknown) {
     VALUES ($1,$2,$3,$4,$5)
     RETURNING id,restaurant_id,items,total::float8 AS total,eta_minutes,status,placed_at`,
     [owner, cart.restaurant_id, JSON.stringify(cart.items), cart.total, cart.eta_minutes]);
+  await db.query("UPDATE meal_groups SET state='ordered' WHERE host=$1 AND state='review'",[owner]);
   await changeCart(db, owner, "clear");
   return order;
 }

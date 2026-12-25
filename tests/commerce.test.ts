@@ -27,7 +27,7 @@ process.env.DATABASE_URL = url.href;
 before(async () => {
   await admin.connect();
   await admin.query("CREATE SCHEMA " + schema);
-  for (const file of ["db/001_identity.sql", "py/schema.sql", "db/002_commerce.sql", "db/003_confirmations.sql", "db/003_confirmations.sql"]) {
+  for (const file of ["db/001_identity.sql", "py/schema.sql", "db/002_commerce.sql", "db/003_confirmations.sql", "db/003_confirmations.sql", "db/004_genie.sql", "db/005_groups.sql"]) {
     await pool().query(await readFile(file, "utf8"));
   }
   await pool().query(`
@@ -287,4 +287,50 @@ test("untrusted descriptions and labels never reach menu, cart or order response
   const order = await (await place(req(a, await ticket(a)))).json();
   assert.equal(order.items[0].name, "Dish");
   assert.ok(!(await (await track(req(a), ctx(order.id))).text()).includes(trap));
+});
+
+import { POST as groups } from "../src/app/api/groups/route";
+
+test("group membership, diet, isolation, locked basket, checkout and replay", async () => {
+  const host = await user(), friend = await user("jain"), outsider = await user();
+  const {id} = await (await groups(req(host,{action:"create",restaurant:"R001"}))).json();
+  assert.ok(id);
+  const act = (token:string,action:string,extra={}) => groups(req(token,{id,action,...extra}));
+  assert.equal((await act(outsider,"read")).status,403);
+  assert.equal((await act(outsider,"set",{dish:"D0001",quantity:1})).status,403);
+  const joined = await (await act(friend,"join")).json();
+  assert.equal(joined.members,2);
+  assert.ok(!JSON.stringify(joined).includes("user_id"));
+  assert.ok(!("restrictions" in joined));
+  assert.deepEqual(joined.dishes.map((d:{id:string})=>d.id),["D0001"]);
+  assert.equal((await act(host,"set",{dish:"D0002",quantity:1})).status,409);
+  assert.equal((await act(friend,"set",{dish:"D0001",quantity:2})).status,200);
+  assert.equal((await act(host,"set",{dish:"D0001",quantity:1})).status,200);
+  assert.equal((await act(friend,"review")).status,403);
+  assert.equal((await act(host,"review")).status,200);
+  assert.equal((await act(friend,"set",{dish:"D0001",quantity:0})).status,409);
+  assert.equal((await cart.POST(req(host,item()))).status,409);
+  assert.equal((await (await cart.GET(req(friend))).json()).total,0);
+  const approval = await ticket(host);
+  const placed = await place(req(host,approval));
+  assert.equal(placed.status,201);
+  assert.equal((await placed.json()).total,300);
+  assert.equal((await place(req(host,approval))).status,409);
+  assert.equal((await (await act(friend,"read")).json()).state,"ordered");
+});
+
+test("allergy changes after preview and expired invites fail closed", async () => {
+  const host = await user(), friend = await user();
+  const {id} = await (await groups(req(host,{action:"create",restaurant:"R001"}))).json();
+  await groups(req(friend,{action:"join",id}));
+  await groups(req(friend,{action:"set",id,dish:"D0002",quantity:1}));
+  assert.equal((await groups(req(host,{action:"review",id}))).status,200);
+  const approval = await ticket(host);
+  assert.equal((await profile(req(friend,{address:"",diet:"veg",city:"Pune",default_budget:500,allergens:["gluten"]}))).status,200);
+  assert.equal((await place(req(host,approval))).status,409);
+  assert.equal((await preview(req(host))).status,409);
+  await cart.DELETE(req(host));
+  assert.equal((await groups(req(host,{action:"review",id}))).status,409);
+  await pool().query("UPDATE meal_groups SET expires_at=now() WHERE id=$1",[id]);
+  assert.equal((await groups(req(friend,{action:"join",id}))).status,404);
 });

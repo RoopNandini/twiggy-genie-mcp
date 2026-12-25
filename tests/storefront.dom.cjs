@@ -324,3 +324,17 @@ test("voice drafts are editable and reading a preview cannot send approval", asy
   await waitFor(()=>assert.equal(screen.getByLabelText("Message Genie").value,"yes"));
   assert.equal(sent,1);
 });
+
+test("live server • host shares an invite and reviews group picks without auto-ordering",async t=>{
+  const user=mount(t,local);
+  await user.click(await ready("Group"));
+  const sheet=within(await screen.findByRole("dialog",{name:"Group order"}));
+  await user.click(await ready("Create group",sheet));
+  const link=await sheet.findByLabelText("Invite link");
+  assert.match(link.value,/\/genie#group=[a-f0-9-]{36}$/);
+  assert.ok(!link.value.includes(sessionStorage.getItem("twiggy.session")));
+  await user.click(sheet.getAllByRole("button",{name:"+ Add"})[0]);
+  await user.click(await ready(/^Lock basket and review/,sheet));
+  await ready("Yes, confirm");
+  assert.equal(screen.queryByText(/Order placed for/),null);
+});

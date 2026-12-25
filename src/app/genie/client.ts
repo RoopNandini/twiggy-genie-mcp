@@ -10,6 +10,7 @@ export async function api(path: string, token: string, data?: object, signal?: A
     headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
     body: data && JSON.stringify(data), signal, cache: "no-store",
   });
+  if (path === "groups" && res.status >= 403 && res.status < 500) throw new Error((await res.json()).error);
   if (!res.ok) throw new Error(res.status === 401 ? "Session expired. Start a new session in preferences." :
     res.status === 400 ? "Check the values and try again." : "Can’t reach Twiggy. Check the local server and database.");
   return res;
