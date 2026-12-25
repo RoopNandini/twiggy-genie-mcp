@@ -9,6 +9,8 @@ import { api, chat, cities, diets, follow, guest, initial } from "./client";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import { Explore, type View } from "./explore";
+import { Voice } from "./voice";
+import "./voice.css";
 import "./genie.css";
 import "./market.css";
 
@@ -289,6 +291,8 @@ export default function Genie() {
         <div className="bottom">
           {order && <button className="mobile mobileStatus" onClick={() => setMobileCart(true)}><Clock3 size={14}/>{order.status.toLowerCase().replaceAll("_"," ")} · View order</button>}
           {error && <div role="alert">{error} <button onClick={() => setRetry(n => n+1)}>Retry</button></div>}
+          {view === "Genie" && !mobileCart && !busy && <Voice key={token} disabled={disabled} draft={draft} change={setDraft}
+            reply={[turns.at(-1)?.text, ...(turns.at(-1)?.choices ?? []).map(c => c.name + " ₹" + c.price)].filter(Boolean).join(". ")}/>}
           <form className="composer" onSubmit={e => { e.preventDefault(); send(draft); }}>
             <Sparkles size={21}/><input ref={input} aria-label="Message Genie" placeholder="Ask Genie for a dish, cuisine or budget…" value={draft} maxLength={600} onChange={e => setDraft(e.target.value)}/>
             <button disabled={disabled || !draft.trim()} aria-label="Send message">{busy ? <Loader size={21}/> : <ArrowUp size={23}/>}</button>

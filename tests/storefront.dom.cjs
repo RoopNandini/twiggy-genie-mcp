@@ -297,3 +297,30 @@ test("dish searches, cards and the first menu item agree even for misleading ven
   const dosa = button(/^View menu for Chaat Hub 1,.*Mysore Masala Dosa ₹343, 35 min/);
   assert.match(dosa.querySelector(".cover").style.backgroundImage,/restaurants-3/);
 });
+
+test("voice drafts are editable and reading a preview cannot send approval", async t=>{
+  let mic, spoken, sent=0;
+  window.SpeechRecognition=class { start(){mic=this;} abort(){} };
+  window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
+  window.speechSynthesis={speak:u=>{spoken=u.text;u.onend();},cancel(){}};
+  t.after(()=>{delete window.SpeechRecognition;delete window.SpeechSynthesisUtterance;delete window.speechSynthesis;});
+  const user=mount(t,(url,init)=>{
+    if(url==="/api/genie" && init.body){
+      sent++;
+      return new Response(JSON.stringify({type:"done",reply:{text:"Review ₹343",approval:"preview",cart:{items:[],total:0}}})+"\n");
+    }
+    return mock(url);
+  });
+  await user.click(await ready("Ask Genie"));
+  await user.click(await ready("Dictate"));
+  mic.onresult({results:[[{transcript:"review cart"}]]});mic.onend();
+  await waitFor(()=>assert.equal(screen.getByLabelText("Message Genie").value,"review cart"));
+  assert.equal(sent,0);
+  await user.click(button("Send message"));
+  await user.click(await ready("Read aloud"));
+  assert.match(spoken,/rupees 343/);
+  await user.click(button("Dictate"));
+  mic.onresult({results:[[{transcript:"yes"}]]});mic.onend();
+  await waitFor(()=>assert.equal(screen.getByLabelText("Message Genie").value,"yes"));
+  assert.equal(sent,1);
+});
