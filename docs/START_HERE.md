@@ -68,7 +68,7 @@ screen updates        ←   tool events, reply and current cart
 
 MCP stands for **Model Context Protocol**. A tool is a named action with checked inputs. The [tool registry](../src/mcp/server.ts) connects names like `add_to_cart` to TypeScript functions. Genie calls these tools inside the server. A separate MCP client reaches the same registry over [POST /mcp](../src/app/mcp/route.ts). Quantity edits also call the cart service directly. That is why a chat can show a tool trace without the browser sending a request to `/mcp`.
 
-**Where is the AI?** [The agent](../src/genie/agent.ts) can run the ordering flow locally. An optional model helps classify selected search requests. The server decides which actions are allowed. A restaurant description or a model suggestion cannot supply checkout authorization.
+**Where is the AI?** [The agent](../src/genie/agent.ts) can run the ordering flow locally. An optional model helps classify selected search requests. The server decides which actions are allowed. A restaurant description, a speech transcript or a model suggestion cannot supply checkout authorization.
 
 ## See it in the browser
 
@@ -81,7 +81,7 @@ MCP stands for **Model Context Protocol**. A tool is a named action with checked
 {"dish_id":"D0001","price":343,"quantity":2,"subtotal":686}
 ```
 
-This is a shortened item. If the subtotal is right here but wrong on screen, inspect the React rendering. If it is wrong in the response, inspect `readCart` and the stored dish price. Keep bearer tokens, personal addresses and approval values out of screenshots.
+This is a shortened item. If the subtotal is right here but wrong on screen, inspect the React rendering. If it is wrong in the response, inspect `readCart` and the stored dish price. Keep bearer tokens, invite links, personal addresses and approval values out of screenshots.
 
 ### Three values that are easy to confuse
 
@@ -95,5 +95,5 @@ This is a shortened item. If the subtotal is right here but wrong on screen, ins
 
 - **Trace the data.** [Import a dish](PHASE_0.md) → [identify the customer](PHASE_1.md) → [calculate the ETA](PHASE_2.md#how-the-delivery-estimate-works) → [check approval](PHASE_3.md).
 - **Trace the assistant.** [Inspect the eight tools](PHASE_4.md) → [follow a chat](PHASE_5.md) → [understand the 45 benchmark cases](PHASE_6.md) → [test suspicious instructions](PHASE_6_5A.md).
-- **Trace the browser.** [Explore and the cart](PHASE_6_5B.md) → [failed requests and recovery](PHASE_6_5C.md).
+- **Trace the browser.** [Explore and the cart](PHASE_6_5B.md) → [failed requests and recovery](PHASE_6_5C.md) → [Hinglish, voice, groups and suggestions](PHASE_7.md).
 - **Prepare for a walkthrough.** Read [what went wrong and what to improve](LESSONS.md). Pick one example and explain the symptom, the evidence, the fix and the remaining limitation without looking at the code.

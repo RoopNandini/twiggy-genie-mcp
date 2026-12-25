@@ -1,0 +1,5 @@
+.contextPick { margin-top:14px; padding:10px 16px; background:#eef4e8; color:#16583f; border-radius:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+.genie .contextPick button { text-align:left; min-height:34px }
+.contextPick label { margin-left:auto; font-size:13px }
+.genie .contextPick select { margin-left:8px; padding:6px; border:1px solid #c3d4bc; border-radius:12px; background:var(--paper) }
+@media(max-width:600px) { .contextPick { font-size:14px; gap:4px; padding:10px 12px } .contextPick>svg { display:none } }

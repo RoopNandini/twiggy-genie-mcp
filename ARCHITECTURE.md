@@ -90,3 +90,11 @@ For a repeat order the agent reads the prior order through the owner-scoped trac
 Changes made through a menu or the cart drawer can produce a preview while the conversation is hidden. The client discards that prompt identifier and asks the customer to review the cart in Genie. Only a standalone yes can carry an active reply identifier. Ownership, cart integrity, expiration and single use remain enforced server-side.
 
 An interrupted stream can leave the browser unsure whether a transaction committed. The client drops pending approval and reads the authenticated account and cart once. It never automatically resubmits a cart change or checkout. If the read also fails, the cart becomes unavailable and submission stays disabled until the account refresh succeeds. The [interaction tests](tests/storefront.dom.cjs) cover both recovery paths.
+
+## Assisted input and shared baskets
+
+Roman Hindi phrases pass through a deterministic vocabulary before search. Only the original standalone `yes` with a matching preview nonce can authorize checkout. Browser recognition writes a draft. Speech synthesis reads the rendered response and has no access to checkout actions. Time and user-selected weather rank already eligible dishes in the browser.
+
+Group invitations carry a random UUID in a URL fragment. The server authenticates each participant separately. Shared tables hold anonymous seat assignments and dish selections, while personal profiles and carts retain their owner policies. The group service derives member IDs from the locked group, scopes safety reads to each member and restores the requesting identity before writing to the host cart.
+
+The host freezes the group into an empty cart. Preview and placement recheck the menu against every participant and bind the group, picks and current restrictions to the cart hash. Clearing the cart unlocks the basket. Successful placement marks the group ordered in the same transaction as confirmation consumption. See the [Phase 7 walkthrough](docs/PHASE_7.md).

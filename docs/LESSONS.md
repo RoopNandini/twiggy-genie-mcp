@@ -30,6 +30,14 @@ Use this page when explaining a design decision. Start with what a customer coul
 
 **Next improvement.** Label city-based estimates explicitly. Offer an opt-in location picker, let the customer verify a destination pin, and retain manual entry when permission is denied. Test two different points in the same city before adding road or traffic estimates.
 
+### The speech test could not read a preview
+
+**Evidence.** The test supplied a speech constructor on the browser's `window` object. The implementation checked that object but tried to create the utterance through a separate global name. The test reported `SpeechSynthesisUtterance is not defined`.
+
+**Change.** [Voice](../src/app/genie/voice.tsx) now checks and uses the same browser object. Search for `voice drafts` in the [test](../tests/storefront.dom.cjs). It checks readback text and verifies that dictating “yes” does not send it.
+
+**Next improvement.** Test actual microphones and speakers with permission denied, background noise and mixed Hindi and English. Listen for quantities and rupee amounts. A simulated speech API cannot establish recognition accuracy.
+
 ## Risks covered by tests
 
 | Risk | Current protection and evidence | What to improve next |
@@ -38,6 +46,7 @@ Use this page when explaining a design decision. Start with what a customer coul
 | Two accounts know the same order ID | [Identity tests](../tests/identity.test.ts) attempt reads and writes as a different user. Queries check ownership, with row-level policies for ordinary database roles. | Run the suite routinely under a role without permission to bypass those policies. |
 | A second click places the order twice | [Checkout](../src/domain/commerce/cart.ts) locks the cart and consumes a valid confirmation once. [Commerce tests](../tests/commerce.test.ts) cover simultaneous requests and replay. | Test a lost response immediately after placement and show the existing receipt when the client reconnects. |
 | The chat stream breaks after adding food | [The page](../src/app/genie/page.tsx) clears pending approval and reads the current cart. [Recovery tests](PHASE_6_5C.md#follow-one-failure-through-the-code) check that the write is sent once. | Make the recovered change obvious by highlighting the affected line. |
+| A participant changes a food restriction during group checkout | [Group safety](../src/domain/commerce/groupSafety.ts) checks everyone again. [The allergy-change test](../tests/commerce.test.ts) changes a profile after preview and expects rejection. | Tell the host which dish needs review while keeping the member's private profile hidden. |
 
 ## Keep this record useful
 

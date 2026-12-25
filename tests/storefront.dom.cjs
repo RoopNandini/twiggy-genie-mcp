@@ -325,6 +325,15 @@ test("voice drafts are editable and reading a preview cannot send approval", asy
   assert.equal(sent,1);
 });
 
+test("context only recommends eligible dishes in budget and uses India time",()=>{
+  const {suggest}=require("../src/genie/context");
+  const at=new Date("2026-12-23T03:00:00Z");
+  const catalog=[{...cafe,dishes:[meal,{...meal,name:"Fruit Custard",price:120}]}];
+  assert.equal(suggest(catalog,500,"Time only",at).reason,"Breakfast");
+  assert.equal(suggest(catalog,500,"Hot",at).dish.name,"Fruit Custard");
+  assert.equal(suggest(catalog,99,"Hot",at),undefined);
+});
+
 test("live server • host shares an invite and reviews group picks without auto-ordering",async t=>{
   const user=mount(t,local);
   await user.click(await ready("Group"));

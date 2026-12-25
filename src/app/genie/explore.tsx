@@ -1,3 +1,4 @@
+import { Suggestion } from "./context";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpDown, Check, ChevronLeft, ChevronRight, Clock3, Heart, History,
   Leaf, Plus, Search, ShoppingBag, Sparkles, Star, X } from "lucide-react";
@@ -144,6 +145,9 @@ export function Explore({ token, profile, view, cart, order, favorite, busy, err
           <Sparkles size={16}/>{favorite ? "Your usual · " + favorite : "Let Genie surprise me"}<ArrowRight size={15}/>
         </button>
       </section>
+      {!term && !group && catalog && <Suggestion catalog={catalog} budget={profile.default_budget} select={name=>{
+        clear(); setQuery(name); results.current?.scrollIntoView({block:"start"});
+      }}/>}
       {!term && <section className="byDish">
         <div className="heading"><h2>Explore by dish</h2><div>{[-1,1].map(n => <button key={n}
           aria-label={n < 0 ? "Previous dishes" : "More dishes"} onClick={() => rail.current?.scrollBy({left:n * rail.current.clientWidth * .75,behavior:"smooth"})}>

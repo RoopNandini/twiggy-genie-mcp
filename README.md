@@ -41,6 +41,15 @@ Choose **Ask Genie** to open the assistant. Try `Show me dosa under ₹400`, the
 
 Watch the tracker advance, then try `show my usual`. Genie suggests a frequently ordered dish from your non-cancelled orders. The [Genie guide](docs/PHASE_5.md) explains how to inspect the trace, test checkout and configure optional model-assisted search. Local matching works without an API key.
 
+
+### More ways to order
+
+- Ask Genie in Roman Hindi and English, for example `mujhe dosa 500 ke andar dikhao`. Choose **Dictate** to prepare an editable message or **Read aloud** to hear a reply in a compatible browser.
+- Choose **Group** to share a restaurant menu and basket. Everyone’s saved restrictions apply to each shared dish. The host reviews and confirms the order.
+- Explore suggests dishes within your budget using India time and an optional weather setting you select.
+
+The [Phase 7 walkthrough](docs/PHASE_7.md) covers two-session group ordering, speech support and the checkout checks.
+
 ### Refine a recommendation
 
 Try “I had a rough day. Comfort food under ₹350 please”, followed by “Indian, but I’m bored of paneer”. Ask “Compare those”, “Why the second one?” or “Something else”. Genie checks current menu data before comparing prices, dish ratings and estimated delivery times. “Anything cheaper?” uses the first result as the price to beat.
@@ -142,7 +151,7 @@ npm run test:ui
 .venv/bin/python -m unittest discover -s py/tests -v
 ```
 
-The [interaction suite](docs/PHASE_6_5C.md) checks the storefront in jsdom. Offline cases cover filtering, keyboard navigation and recovery. Live cases use the local server to exercise checkout and repeat approval.
+The [interaction suite](docs/PHASE_6_5C.md) checks the storefront in jsdom. Offline cases cover filtering, voice drafts and recovery. Live cases use the local server to exercise checkout, repeat approval and group ordering.
 
 ## Intent evaluation
 
@@ -174,4 +183,5 @@ These figures reflect one local production build with four workers and local mat
 - [Conversational recommendations and injection tests](docs/PHASE_6_5A.md)
 - [Storefront and ordering walkthrough](docs/PHASE_6_5B.md)
 - [Interaction tests and recovery](docs/PHASE_6_5C.md)
+- [Group orders, voice, Hinglish and recommendations](docs/PHASE_7.md)
 - [Detailed code walkthrough](docs/CODE_WALKTHROUGH.md) — input validation, identity, SQL and catalog ingestion

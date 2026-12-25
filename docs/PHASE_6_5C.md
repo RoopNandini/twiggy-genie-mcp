@@ -17,6 +17,9 @@ The [interaction suite](../tests/storefront.dom.cjs) mounts the React page in js
 | Double-click high-value approval | Six dosas cost ₹2,058. Two distinct prompts result in one order. |
 | Lose the stream and the recovery read | The cart stays unavailable until a refresh succeeds. |
 | Filter a misleading restaurant name | The photo, price and first menu entry describe the same eligible dish. |
+| Dictate and read back a preview | Speech fills an editable draft. Readback never sends a confirmation. |
+| Change weather or budget | Suggestions stay within the supplied catalog and budget. |
+| Share a group basket | The host gets a preview and still needs to approve the order. |
 
 ## Run the tests
 

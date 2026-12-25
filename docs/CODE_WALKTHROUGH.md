@@ -100,7 +100,7 @@ Open [`scripts/migrate.mjs`](../scripts/migrate.mjs) alongside [`db/001_identity
 
 1. [`package.json`](../package.json) maps `npm run db:migrate` to `node --env-file-if-exists=.env scripts/migrate.mjs`. Node can read settings from the root `.env`. The script also works with an already exported `DATABASE_URL`.
 2. Lines 1–6 import the file reader and PostgreSQL driver, check the address and connect one `pg.Client`. A missing address stops the script before it tries to connect.
-3. The loop reads the identity schema, the catalog schema, then the commerce, confirmation and Genie migrations. Each path is resolved relative to the script. Tables must exist before later files can reference them.
+3. The loop reads the identity schema, the catalog schema, then the commerce, confirmation, Genie and group migrations. Each path is resolved relative to the script. Tables must exist before later files can reference them.
 4. The script prints `Database schemas ready` on success. The `finally` block closes the connection even if a SQL file fails.
 
 ### Lines 1 and 54 · Why the file starts and ends with a command
