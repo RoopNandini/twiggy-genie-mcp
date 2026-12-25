@@ -9,7 +9,7 @@ export const dishes = new Set([
   "Medu Vada", "Millet Khichdi", "Mutton Biryani", "Mysore Masala Dosa", "Paneer Biryani",
   "Paneer Butter Masala", "Paneer Tikka Salad", "Pani Puri", "Pav Bhaji", "Peanut Chikki",
   "Prawn Curry", "Quinoa Salad", "Rasmalai", "Rava Upma", "Rogan Josh", "Schezwan Fried Rice",
-  "Sprouts Chaat", "Vada Pav", "Veg Dum Biryani", "Veg Hakka Noodles", "Veg Manchurian", "Veg Thali",
+  "Sprouts Chaat", "Vada Pav", "Veg Dum Biryani", "Veg Hakka Noodles", "Veg Manchurian", "Veg Thali", "Veg Thali (Coastal)",
 ]);
 const restaurant = /^(Spice|Royal|Biryani|Desi|Tadka|Sweet|Urban|Dragon|Coastal|Green|Dosa|Masala|Chaat|Tiffin|Grill) (Point|Junction|Cafe|Kitchen|Corner|House|Express|Darbar|Co|Hub) [0-9]{1,3}$/;
 const cuisines = new Set(["Biryani", "Seafood", "Chinese", "Desserts", "Healthy", "North Indian", "South Indian", "Street Food"]);

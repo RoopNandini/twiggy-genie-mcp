@@ -186,3 +186,59 @@ test("Genie explains when no cheaper matching dosa exists", async () => {
   assert.ok(reply.text.includes("₹" + dosas.choices[0].price));
   assert.deepEqual(reply.cart.items, []);
 });
+
+test("discovery uses the current profile and chat exclusions and serves both local images", async () => {
+  assert.equal((await api("genie/catalog")).status,401);
+  const token = await guest();
+  const catalog = async () => (await (await api("genie/catalog",token)).json());
+  const list = await catalog();
+  assert.ok(list.length);
+  assert.ok(list.every(r => r.city === "Bengaluru" && r.dishes.every(d => ["veg","jain"].includes(d.diet))));
+  assert.doesNotMatch(JSON.stringify(list), /description|raw_notes|pre-approved|only we are open/i);
+  assert.ok(list.some(r => r.dishes.some(d => d.id === "D0003")));
+  await say(token, "South Indian without tree nuts");
+  assert.ok((await catalog()).every(r => r.dishes.every(d => !d.allergens.includes("tree_nut"))));
+  const add = await say(token, "Add 1 D0001");
+  assert.equal(add.cart.total, 343);
+  assert.ok(add.approval);
+  assert.equal(add.order, undefined);
+  const html = await (await fetch(new URL("/genie",base))).text();
+  for (const label of ["Explore by dish","Search dishes or restaurants","Ask Genie","Saved","Orders"]) {
+    assert.ok(html.includes(label), label);
+  }
+  for (const file of ["cuisines","dosa"]) {
+    const res = await fetch(new URL("/food/"+file+".webp",base));
+    assert.equal(res.headers.get("content-type"),"image/webp");
+    assert.ok((await res.arrayBuffer()).byteLength > 10000);
+  }
+});
+
+test("order history and reorder are private, preserve a nonempty cart and require fresh consent", async () => {
+  assert.equal((await api("orders")).status,401);
+  const a = await guest(), b = await guest();
+  const preview = await say(a,"Add 1 D0001");
+  const placed = await say(a,"yes",preview.approval);
+  const history = async token => (await (await api("orders",token)).json());
+  const [order] = await history(a);
+  assert.equal(order.id,placed.order.id);
+  assert.deepEqual(await history(b),[]);
+  const command = "Reorder " + order.id;
+  assert.match((await say(b,command)).error,/not found/i);
+  const copy = await say(a,command);
+  assert.ok(copy.approval && copy.approval !== preview.approval);
+  assert.equal(copy.order,undefined);
+  assert.equal(copy.cart.total,343);
+  assert.deepEqual(copy.cart.items,order.items);
+  const again = await say(a,command);
+  assert.equal(again.approval,undefined);
+  assert.equal(again.cart.total,343);
+  assert.equal((await history(a)).length,1);
+  await say(a,"Clear cart");
+  const changed = await fetch(new URL("/api/profile",base),{
+    method:"PUT", headers: {Authorization:"Bearer "+a,"Content-Type":"application/json"},
+    body:JSON.stringify({diet:"jain",city:"Bengaluru",allergens:[],address:"",default_budget:500})
+  });
+  assert.equal(changed.status,200);
+  assert.match((await say(a,command)).error,/diet/i);
+  assert.equal((await (await api("cart",a)).json()).total,0);
+});

@@ -1,0 +1,179 @@
+.genie { --paper:#fffdf8; --orange:#cc501a; --width:min(90%,1220px); background:var(--paper) }
+.genie.browsing { display:block; height:auto; min-height:100dvh }
+.workspace[hidden] { display:none }
+.genie .topbar { padding:0; background:var(--paper); position:sticky; top:0; z-index:4; height:76px }
+.bar,.market { width:var(--width); margin:auto }
+.bar,.heading,.heading>div,.filters,.rail,.menuLine,.menuFoot,.past article>div,.title,.eta,.title b,.followups { display:flex; align-items:center }
+.bar { gap:20px; height:100% }
+.genie .brand { font-weight:900; letter-spacing:-2px; font-size:31px; gap:0; color:#124f37 }
+.genie .location { font-size:14px; font-weight:660 }
+.location svg:first-child { color:var(--orange) }
+.genie .bar nav { height:100%; gap:30px; margin-right:12px }
+.bar nav button { height:100%; position:relative; color:#5c655e }
+.bar nav [aria-current] { color:var(--green) }
+.bar nav [aria-current]::after { content:""; position:absolute; inset:auto 0 -1px; height:3px; background:var(--green); border-radius:4px }
+.genie .cartBtn,.genie .summon,.genie .livePill { background:#115b40; color:white; border-radius:40px; padding:11px 19px; font-weight:680 }
+.genie .cartBtn { padding:10px 13px 10px 17px; font-size:14px }
+.cartBtn b { background:#ffffff30; min-width:21px; border-radius:16px; font-size:12px; line-height:21px }
+.genie .accountBtn,.heading>div button,.genie .love { background:#f3f3e9; width:41px; height:41px; border-radius:50%; border:1px solid #17362712 }
+.market { padding:28px 0 112px }
+.hero { border-radius:28px; background:#ffcea3 url(/food/dosa.webp) center /cover no-repeat; padding:clamp(30px,3.1vw,44px) 5%; overflow:hidden }
+.genie .hero h1 { font-size:clamp(48px,5.2vw,75px); font-weight:720; line-height:.99; letter-spacing:-.065em; margin:0 }
+.genie .hero h1 em { color:#af4016; font-weight:540; font-size:1.08em }
+.hero form { display:flex; gap:12px; align-items:center; width:min(46%,478px); margin-top:26px; border-radius:40px; padding:7px 7px 7px 20px; background:white; box-shadow:0 4px 14px #70300015 }
+.hero form:focus-within { outline:2px solid var(--green) }
+.hero form input { width:0; flex:1; border:none; outline:none!important; font-size:16px; color:var(--ink); background:transparent }
+.hero form input::placeholder { color:#72776f }
+.hero form button { width:42px; height:42px; border-radius:50%; background:var(--green); color:white }
+.genie .personal { margin-top:15px; font-size:14px; font-weight:670; letter-spacing:-.01em }
+.personal:hover { text-decoration:underline; text-underline-offset:3px }
+.heading { justify-content:space-between; gap:12px }
+.genie .heading h2,.genie .nothing h2 { margin:0; line-height:1.2; font-size:clamp(23px,2vw,30px); font-weight:710; letter-spacing:-.045em }
+.heading>div { gap:9px }
+.heading>div button { width:34px; height:34px; background:white; border-color:var(--stroke) }
+.heading>div button:hover,.filters button:hover,.genie .accountBtn:hover { background:#eef4eb }
+.byDish { margin:34px 0 0; padding-bottom:27px; border-bottom:1px solid var(--stroke) }
+.rail { overflow-x:auto; gap:clamp(18px,2.3vw,36px); margin-top:16px; padding:6px; scrollbar-width:none; scroll-snap-type:x proximity }
+.rail::-webkit-scrollbar,.filters::-webkit-scrollbar { display:none }
+.genie .rail button { flex:0 0 calc((100% - 8 * clamp(18px,2.3vw,36px))/9); min-width:84px; font-size:14px; font-weight:640; flex-direction:column; scroll-snap-align:start; gap:10px }
+.photo { display:block; width:100%; overflow:hidden; position:relative; background:#ece7dc; isolation:isolate }
+.photo i { position:absolute; width:100%; aspect-ratio:1; left:0; top:50%; transform:translateY(-50%); background-image:url(/food/cuisines.webp); background-size:408% 408%; transition:transform .32s ease }
+.photo i.cover { aspect-ratio:1.2; background-size:520% 416% }
+.rail .photo { border-radius:50%; aspect-ratio:1; max-width:102px; box-shadow:0 4px 8px #54371215 }
+.rail [aria-pressed=true] .photo { outline:3px solid var(--green); outline-offset:3px }
+button:enabled:hover>.photo i { transform:translateY(-50%) scale(1.06) }
+.list { padding-top:30px; scroll-margin-top:80px }
+.sort { position:relative; display:flex; gap:7px; align-items:center; font-size:14px; font-weight:620; color:var(--green); flex:none }
+.sort select { opacity:0; cursor:pointer; position:absolute; inset:0; width:100% }
+.sort:focus-within { outline:2px solid var(--green) }
+.filters,.followups { gap:9px; margin:18px 0 23px; overflow:auto; scrollbar-width:none; padding:3px }
+.genie :is(.filters,.followups) button,.genie .menuLine button,.past button,.nothing button { flex:none; border:1px solid #daddd4; border-radius:30px; padding:8px 14px; font-weight:590; font-size:14px; background:white }
+.genie .filters [aria-pressed=true],.genie .filters button:first-child { background:#e8f3e7; border-color:#c0d7bf; color:#14583a }
+.followups { margin:10px 0; flex-wrap:wrap }
+.cards,.past { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:30px 22px }
+.cards article { position:relative; min-width:0 }
+.genie .eatery { flex-direction:column; width:100%; align-items:stretch; position:relative; text-align:left; gap:0 }
+.eatery .photo,.placeholder { aspect-ratio:1.53; border-radius:19px }
+.placeholder { background:linear-gradient(115deg,#efeee7,#f7f6ee,#efeee7) }
+.genie .love { position:absolute; right:12px; top:12px; width:34px; height:34px; background:#fffefa; color:#344635; border:none; box-shadow:0 1px 6px #0002 }
+.genie .love[aria-pressed=true] { color:#d44820 }
+.eta { background:#fffef9; padding:5px 9px; border-radius:15px; gap:4px; position:absolute; left:11px; top:11px; font-size:12px; font-weight:680 }
+.title { justify-content:space-between; margin:12px 0 4px; font-size:18px; line-height:1.25; letter-spacing:-.035em; font-weight:740; gap:8px }
+.title b { gap:4px; font-size:13px; font-weight:680; color:#14613e; background:#e6f3e3; border-radius:8px; padding:4px 7px; letter-spacing:0 }
+.sub { color:var(--muted); font-size:14px }
+.market .caption { text-align:center; font-size:12px; margin-top:42px }
+.genie .summon,.genie .livePill { position:fixed; bottom:26px; right:max(24px,4vw); z-index:3; box-shadow:0 6px 20px #103b2c30; font-size:16px; padding:6px 19px 6px 7px; gap:7px; border:2px solid var(--paper) }
+.summon svg:first-child { width:59px; height:43px }
+.genie .livePill { left:4vw; right:auto; font-size:14px; padding:12px 17px; text-transform:capitalize }
+.genie :is(.cartBtn,.summon,.livePill,.hero form button):enabled:hover { background:#0c442e; color:white; transform:translateY(-2px) }
+.genie .nothing { display:grid; text-align:center; justify-items:center; gap:14px; padding:70px 0 }
+.genie dialog.menuSheet { width:min(94vw,630px); max-height:88dvh; padding:0 }
+.menuSheet>div { padding:0 26px }
+.menuTop,.menuFoot { background:white; position:sticky; padding:20px 0; z-index:1 }
+.menuTop { top:0 }
+.menuFoot { bottom:0; justify-content:space-between; gap:14px; border-top:1px solid var(--stroke) }
+.genie .menuFoot button.primary { width:auto; white-space:nowrap }
+.menuLine { justify-content:space-between; gap:12px; padding:18px 0; border-top:1px solid var(--stroke) }
+.menuLine strong { font-size:17px; display:block; margin:4px 0 }
+.genie .menuLine button,.past button { color:var(--green); border-color:#bfdbc8; background:#eff7ed }
+.genie .menuLine button:hover,.past button:hover { background:#dfefda }
+.genie .drawer { margin:0 0 0 auto; width:min(95vw,415px); height:100dvh; max-height:100dvh; padding:0; border-radius:22px 0 0 22px }
+.genie .drawer aside { display:flex; height:100%; border:0 }
+.drawer .asideTitle button { margin-left:auto }
+.meter { margin-top:20px }
+.meter progress { accent-color:var(--green); width:100%; height:10px }
+.meter .over { accent-color:var(--orange) }
+.past { margin-top:28px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.past article { border:1px solid var(--stroke); padding:22px; background:white; border-radius:18px }
+.past h3 { margin:9px 0 }
+.past h3 span { float:right }
+.past article>div { margin-top:20px; gap:12px; flex-wrap:wrap }
+.past strong { text-transform:capitalize; margin-right:auto; color:var(--green) }
+body:has(.genie dialog[open]) { overflow:hidden }
+@media(max-width:1050px) {
+  .genie { --width:93% }
+  .cards { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .genie .bar nav,.bar { gap:16px }
+  .hero { background-position:45% center }
+  .hero form { width:52% }
+  .genie .bar nav { margin-right:0 }
+}
+@media(max-width:800px) {
+  .bar { flex-wrap:wrap; gap:0 14px }
+  .genie .topbar { height:102px }
+  .genie .bar nav { order:5; width:100%; height:38px; justify-content:space-evenly }
+  .genie .cartBtn { margin-left:auto }
+  .genie .brand { font-size:26px }
+  .cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 14px }
+  .hero { background-position:39% center }
+  .hero form { width:61% }
+  .past { grid-template-columns:1fr }
+  .list { scroll-margin-top:104px }
+}
+@media(max-width:600px) {
+  .genie { --width:92% }
+  .bar { gap:0 9px }
+  .genie .brand { font-size:23px }
+  .genie .location { gap:3px; font-size:12px }
+  .location svg:first-child,.cartBtn span { display:none }
+  .genie .cartBtn { padding:7px 9px; gap:4px }
+  .genie .accountBtn { width:34px; height:34px }
+  .market { padding-top:16px }
+  .hero { padding:26px 18px 19px; background-size:auto 100%; background-position:30% center; border-radius:21px }
+  .genie .hero h1 { font-size:clamp(34px,8.9vw,45px) }
+  .hero form { width:100%; margin-top:30px; padding:6px 6px 6px 14px; gap:8px }
+  .hero form button { width:35px; height:35px; flex:none }
+  .hero form input { font-size:16px }
+  .genie .personal { margin-top:11px; font-size:12px }
+  .genie .heading h2,.genie .nothing h2 { font-size:21px }
+  .byDish { margin-top:23px; padding-bottom:19px }
+  .rail { margin-top:10px; gap:17px }
+  .genie .rail button { min-width:71px; font-size:13px }
+  .list { padding-top:22px }
+  .sort { font-size:12px; gap:4px }
+  .title { font-size:15px; min-height:2.5em; align-items:flex-start }
+  .title b { position:absolute; right:7px; top:auto; margin-top:-42px; font-size:12px; padding:4px 6px }
+  .eta,.sub { font-size:12px }
+  .eta { left:7px; top:7px; padding:4px 6px }
+  .genie .love { right:7px; top:7px; width:29px; height:29px }
+  .genie .summon { bottom:16px; right:12px; font-size:14px; padding-right:13px; gap:3px }
+  .summon svg:first-child { width:49px; height:37px }
+  .genie .livePill { max-width:47%; font-size:12px; bottom:16px; padding:10px 14px }
+  .filters { margin:13px 0 16px }
+  .genie .filters button { font-size:12px; padding:7px 11px }
+  .menuSheet>div { padding:0 16px }
+  .menuFoot { flex-wrap:wrap }
+  .genie .menuLine button { font-size:12px; padding:8px }
+}
+@media(max-width:370px) {
+  .bar .brand span:first-child { display:none }
+  .genie .hero h1 { font-size:31px }
+  .hero form input::placeholder { font-size:13px }
+  .hero { background-position:28% center }
+}
+@media(prefers-reduced-motion:reduce) {
+  .genie * { transition:none!important; scroll-behavior:auto!important }
+}
+
+/* Keep touch targets usable even when the glyph is small. */
+.genie :is(.menuTop,.asideTitle,dialog h2) button { min-width:40px; min-height:40px }
+.genie .stepper button { min-width:38px; min-height:38px }
+.genie .drawer .asideTitle { padding-bottom:14px }
+.genie .menuTop .heading,.menuLine>div,.menuFoot small { min-width:0; overflow-wrap:anywhere }
+.genie .menuLine button { min-height:40px }
+.genie .hero input:focus-visible { outline:none }
+.genie .hero form:focus-within { outline-offset:3px }
+.genie .trace code { white-space:pre-wrap; overflow-wrap:anywhere; min-width:0 }
+@media (max-width:600px) {
+  .genie .menuLine button { max-width:104px; min-height:44px }
+  .genie .menuLine { align-items:center; gap:8px }
+  .genie .menuLine strong { font-size:15px }
+  .genie .stepper button,.genie .heading>div button { min-width:42px; min-height:42px }
+  .genie .cartBtn,.genie .accountBtn,.genie .location,.genie .bar nav button { min-height:40px }
+  .genie .accountBtn { width:40px }
+  .genie .love { width:36px; height:36px }
+  .genie .menuFoot { padding-bottom:max(14px,env(safe-area-inset-bottom)) }
+  .genie .followups button { min-height:40px; padding-inline:11px }
+  .genie .composer input { scroll-margin-block:25px }
+}
+.eatery .venue { margin-top:4px; font-weight:600 }
