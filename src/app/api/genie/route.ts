@@ -25,11 +25,12 @@ export async function POST(request: Request) {
           if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         };
         try {
-          let query = parseSearch(data.message);
-          if (!query.dish && !query.cuisine && !/^(yes|no|track|cancel|add|remove|set|make|review|checkout|clear|preview|order|replace|show|view|place)\b/i.test(data.message)) {
-            query = parseSearch(data.message, await interpret(data.message));
-          }
-          const reply = await run((db, owner) => turn(db, owner, data, query, trace => send({ type: "tool", trace })));
+          const local = parseSearch(data.message);
+          const canSuggest = !local.dish && !local.cuisine && !local.restaurant && !local.mode &&
+            !local.exclude?.length && !local.avoid.length && !local.indian &&
+            !/\b(yes|no|track|cancel|add|remove|set|make|review|checkout|clear|preview|order|reorder|replace|cart|place|first|second|third|fourth|usual|allerg\w*|d\d{4})\b/i.test(data.message);
+          const hint = canSuggest ? await interpret(data.message) : {};
+          const reply = await run((db, owner) => turn(db, owner, data, hint, trace => send({ type: "tool", trace })));
           // Never stream a success statement before PostgreSQL commits.
           for (const delta of reply.text.match(/\S+\s*/g) ?? []) {
             if (closed) break;

@@ -7,8 +7,10 @@ import { z } from "zod";
 import { AuthError } from "@/domain/auth";
 import { changeCart, viewCart } from "@/domain/commerce/cart";
 import { labels } from "@/domain/commerce/labels";
+import { blocked } from "@/domain/commerce/safety";
 import { commerceServer } from "@/mcp/server";
-import { count, numberWord, parseSearch, rank, type Search } from "./search";
+import { count, numberWord, parseSearch, rank, type Hint, type Search } from "./search";
+import { describe, suspicious } from "./dialogue";
 import type { Cart, Choice, Order, Profile, Reply, Restaurant, Trace } from "./types";
 
 export const input = z.strictObject({
@@ -21,6 +23,8 @@ interface Context {
   query?: Search;
   pending?: { nonce: string; id: string; total: number; high: boolean; second?: boolean };
   focus?: string;
+  avoid?: string[];
+  seen?: string[];
 }
 interface Preview extends Cart { confirmation_id: string; requires_reconfirmation: boolean }
 
@@ -36,7 +40,7 @@ export async function account(db: PoolClient, owner: string) {
   return { profile, favorite: favorite && labels.dish(favorite.name), latest: latest?.id };
 }
 
-export async function turn(db: PoolClient, owner: string, request: Input, query: Search,
+export async function turn(db: PoolClient, owner: string, request: Input, hint: Hint,
   trace: (event: Trace) => void): Promise<Reply> {
   await db.query("INSERT INTO genie_state(user_id) VALUES($1) ON CONFLICT DO NOTHING", [owner]);
   const { rows: [row] } = await db.query<{context: Context}>(
@@ -44,6 +48,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
   const state = row.context;
   const { profile, favorite, latest } = await account(db, owner);
   const message = request.message.toLowerCase().trim();
+  const query = parseSearch(message, hint, state.query);
   const pending = state.pending;
   delete state.pending;
 
@@ -72,6 +77,14 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
 
   async function review(prefix = ""): Promise<Reply> {
     const cart = await tool<Preview>("preview_order");
+    const avoid = state.avoid;
+    if (avoid?.length) {
+      const { rows } = await db.query("SELECT allergens, diet FROM dishes WHERE id = ANY($1::text[])",
+        [cart.items.map(item => item.dish_id)]);
+      if (rows.some(d => blocked({ ...d, user_diet: profile.diet, user_allergens: avoid }))) {
+        throw new AuthError(409, "This cart conflicts with the allergens you excluded in chat.");
+      }
+    }
     const nonce = randomUUID();
     state.pending = { nonce, id: cart.confirmation_id, high: cart.requires_reconfirmation, total: cart.total };
     const lines = cart.items.map(i => i.quantity + " × " + i.name).join(", ");
@@ -96,6 +109,30 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
   }
 
   async function respond(): Promise<Reply> {
+    if (suspicious(message)) {
+      delete state.choices;
+      return { text: "I can help you find food or review your cart. What would you like to eat?" };
+    }
+    if (/^(hi|hello|hey|help|what can you do)[!?.]*$/.test(message)) {
+      return { text: "I can find a meal in " + profile.city + ", compare prices and delivery times, or suggest something within ₹" +
+        profile.default_budget + ". What are you in the mood for?" };
+    }
+    if (/\bvegan\b/.test(message)) {
+      return { text: "This catalog has no vegan certification. Would you like to search for a different diet?" };
+    }
+    if (/\ballerg\w*/.test(message) && !parseSearch(message).avoid.length) {
+      delete state.choices;
+      return { text: "I can check only listed allergens and can’t verify this request. Please confirm ingredients with the restaurant. Which labeled allergen should I exclude?" };
+    }
+    if (query.avoid.length) state.avoid = [...new Set([...(state.avoid ?? []), ...query.avoid])];
+    query.avoid = state.avoid ?? [];
+    if (/^reset (?:chat|search)(?: filters)?$/.test(message)) {
+      delete state.query;
+      delete state.choices;
+      delete state.seen;
+      delete state.avoid;
+      return { text: "Chat filters cleared. Your saved profile restrictions still apply. What would you like to eat?" };
+    }
     if (message === "yes") {
       if (!pending || request.reply_to !== pending.nonce) {
         return { text: "I need a current preview first. Review your cart before confirming." };
@@ -112,6 +149,20 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
     }
     if (/^(no|no thanks|stop|never mind|nevermind|cancel checkout)[.!]?$/.test(message)) {
       return { text: "Checkout paused. Your cart is unchanged." };
+    }
+    const repeat = /^reorder ([a-f0-9-]{36})$/.exec(message);
+    if (repeat && z.uuid().safeParse(repeat[1]).success) {
+      const order = await tool<Order & { items: Cart["items"] }>("track_order", { order_id: repeat[1] });
+      await db.query("SELECT id FROM carts WHERE user_id=$1 FOR UPDATE", [owner]);
+      if ((await viewCart(db, owner)).items.length) {
+        return { text: "Your cart already has items. Review or clear it before ordering again." };
+      }
+      for (const item of order.items) {
+        await tool("add_to_cart", { dish_id: item.dish_id, quantity: item.quantity });
+      }
+      delete state.choices;
+      state.focus = order.items.at(-1)?.dish_id;
+      return review("Here’s your previous order at today’s prices. ");
     }
     if (/^(track|where is|status|cancel)\b/.test(message)) {
       if (!latest) return { text: "You don’t have an order yet." };
@@ -141,6 +192,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
       return { text: "Which single dish should I change? Please give one dish ID." };
     }
     if (set || /^remove\b/.test(message)) {
+      if (/\b(if|unless|maybe|or|and)\b|\?/.test(message)) return { text: "Which single item should I remove?" };
       const cart = await tool<Cart>("view_cart");
       const targets = cart.items.filter(i => ref ? i.dish_id === ref : message.includes(i.name.toLowerCase()));
       const item = targets.length === 1 ? targets[0] :
@@ -161,12 +213,12 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
       if (!choice || (!pick && (state.choices?.length ?? 0) > 1)) return { text: "Which dish would you like?" };
       return add(choice.id, state.query?.quantity ?? 1);
     }
-    if (ref && /^(add|order|replace)\b/.test(message)) {
+    if (ref && /^(?:(?:add|order)(?: \d{1,2})?|replace cart with) d\d{4}[.!]?$/.test(message)) {
       const choice = state.choices?.find(c => c.id === ref);
-      return add(ref, choice ? state.query?.quantity ?? 1 : query.quantity, message.startsWith("replace cart with "));
+      return add(ref, choice && !/\d+ d\d{4}/.test(message) ? state.query?.quantity ?? 1 : query.quantity, message.startsWith("replace cart with "));
     }
-    if (/\bvegan\b/.test(message)) {
-      return { text: "This catalog has no vegan certification. Would you like to search for a different diet?" };
+    if (ref && /^(add|order|replace)\b/.test(message)) {
+      return { text: "Please select a single menu item. Which dish would you like?" };
     }
     if (/\bmenu\b/.test(message) && query.restaurant?.match(/^r[0-9]{3}$/)) {
       const menu = await tool<Restaurant>("get_menu", { restaurant_id: query.restaurant.toUpperCase() });
@@ -179,12 +231,27 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
     const usual = /\b(usual|favorite|favourite|last time)\b/.test(message) || (!query.dish && /\bagain\b/.test(message));
     if (usual && !favorite) return { text: "I don’t have a previous dish to suggest yet. What are you craving?" };
     if (usual) query.dish = favorite;
-    if (state.query && !query.dish && !query.cuisine && !query.restaurant && /cheaper|faster|instead|under|below|within|only|without|spicier/.test(message)) {
-      query = parseSearch(message, {}, state.query);
+    const mode = query.mode;
+    const previous = state.choices ?? [];
+    if (mode === "comfort" && !query.cuisine && !query.indian && !query.dish) {
+      state.query = query;
+      delete state.choices;
+      return { text: "Let’s find something comforting. Would you prefer an Indian meal or something sweet?" };
+    }
+    if ((mode === "explain" || mode === "compare") && !previous.length && !query.dish && !query.cuisine) {
+      return { text: "Which food should I look up first?" };
+    }
+    if (mode === "cheaper" && previous.length) {
+      query.max_price = Math.min(query.max_price ?? Infinity, previous[0].price * query.quantity - 1);
+      query.cheapest = true;
+    }
+    if (mode === "faster" && previous.length) {
+      query.max_eta = Math.min(query.max_eta ?? Infinity, previous[0].eta_minutes - 1);
+      query.fastest = true;
     }
     if (!query.dish && !query.cuisine && !query.restaurant && !query.diet && query.spice === undefined &&
       !query.max_price && !query.max_eta && !query.fastest && !query.cheapest && !query.min_rating &&
-      !/recommend|suggest|surprise me|popular/.test(message)) {
+      !mode && !query.indian && !query.exclude?.length && !query.avoid.length) {
       return { text: "What kind of food sounds good — a cuisine, a dish, or something within a budget?" };
     }
     if (query.quantity < 1 || query.quantity > 99) return { text: "How many servings would you like, from 1 to 99?" };
@@ -193,25 +260,39 @@ export async function turn(db: PoolClient, owner: string, request: Input, query:
     const max_price = query.max_price === undefined ? undefined : Math.floor(query.max_price/query.quantity);
     const { restaurants } = await tool<{restaurants: Restaurant[]}>("search_restaurants",
       { cuisine, diet, max_eta, max_price, min_rating });
-    let options = rank(restaurants, query, profile, favorite);
+    const skip = mode === "alternatives" ? new Set([...(state.seen ?? []), ...previous.map(d => d.name)]) : new Set<string>();
+    const available = restaurants.map(r => ({ ...r, dishes: r.dishes.filter(d => !skip.has(d.name)) }));
+    let options = rank(available, query, profile, favorite);
     const cart = await viewCart(db, owner);
     if (cart.restaurant_id) {
-      const local = rank(restaurants.filter(r => r.id === cart.restaurant_id), query, profile, favorite);
+      const local = rank(available.filter(r => r.id === cart.restaurant_id), query, profile, favorite);
       if (local.length) options = local;
     }
+    if ((mode === "compare" || mode === "explain") && previous.length) {
+      const current = available.map(r => ({ ...r, dishes: r.dishes.filter(d => previous.some(p => p.id === d.id)) }));
+      const eligible = rank(current, query, profile, favorite);
+      options = previous.flatMap(p => eligible.filter(d => d.id === p.id));
+    }
+    if (!options.length && previous.length && (mode === "cheaper" || mode === "faster")) {
+      const reference = mode === "cheaper" ? "₹" + previous[0].price * query.quantity : previous[0].eta_minutes + " min";
+      delete state.choices;
+      return { text: "The first option was " + reference + ". I couldn’t find anything " + mode +
+        " with those filters. Would you like to try a different dish?" };
+    }
+    state.seen = [...skip];
     state.choices = options;
     state.query = query;
     if (!options.length) return { text: "I couldn’t find a matching dish within your preferences. What would you like to change?" };
     const first = options[0];
-    if (/^(?:please )?(?:add|order|get me|reorder)\b/.test(message) && query.dish &&
+    if (!query.modelAssisted && !mode && /^(?:please )?(?:add|order|get me|reorder)\b/.test(message) && query.dish &&
       !/\b(or|and|maybe|instead)\b|\?/.test(message) && options.every(c => c.name.split(" (")[0] === first.name.split(" (")[0]) &&
       (!cart.restaurant_id || cart.restaurant_id === first.restaurant_id)) {
       return add(first.id, query.quantity);
     }
     const remembered = favorite && options.some(c => c.name === favorite);
+    const index = mode === "explain" ? Math.max(0, ["first","second","third","fourth"].findIndex(n => message.includes(n))) : 0;
     return { text: (remembered ? "I included " + favorite + " from your past orders. " : "") +
-      (query.quantity > 1 ? "Prices are per dish for " + query.quantity + " servings. " : "") +
-      "Which would you like to add?", choices: options };
+      describe(options, query.quantity, mode, index), choices: options };
   }
 
   try {

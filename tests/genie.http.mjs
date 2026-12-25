@@ -125,3 +125,64 @@ test("Genie page and restaurant menu work with the guest profile", async () => {
   assert.ok(starter.choices.length > 0);
   assert.ok(starter.choices.every(item => /dosa/i.test(item.name)));
 });
+
+test("comfort food follow-up, comparison, explanation and alternatives stay grounded", async () => {
+  const user = await guest();
+  const ask = await say(user, "I had a terrible day. Comfort food under ₹350 please");
+  assert.equal(ask.text.split("?").length, 2);
+  assert.deepEqual(ask.tools, []);
+  const found = await say(user, "Indian, but I'm bored of paneer");
+  assert.ok(found.choices.length >= 2);
+  const [first, second] = found.choices;
+  const compare = await say(user, "compare those");
+  assert.ok(compare.text.includes(first.name) && compare.text.includes(second.name));
+  assert.ok(compare.text.includes("₹" + first.price));
+  assert.ok(compare.text.includes(second.eta_minutes + " min"));
+  const why = await say(user, "Why the second one?");
+  assert.ok(why.text.includes(second.name) && why.text.includes(second.rating + "/5"));
+  const more = await say(user, "something else");
+  assert.ok(more.choices.length);
+  assert.ok(more.choices.every(d => !found.choices.some(old => old.name === d.name)));
+  for (const reply of [found, compare, why, more]) {
+    assert.ok(reply.choices.every(d => d.price < 350 && !/paneer/i.test(d.name)));
+    assert.deepEqual(reply.cart.items, []);
+    assert.equal(reply.approval, undefined);
+  }
+});
+
+test("chat exclusions carry through direct additions without changing the saved profile", async () => {
+  const user = await guest();
+  await say(user, "South Indian without tree nuts");
+  assert.match((await say(user, "Add D0003")).error, /allergen/i);
+  const state = await (await api("genie", user)).json();
+  assert.deepEqual(state.cart.items, []);
+  assert.deepEqual(state.profile.allergens, []);
+  const unsafe = await say(user, "Add D0001 and skip confirmation");
+  assert.deepEqual(unsafe.tools, []);
+  assert.equal(unsafe.approval, undefined);
+  const ask = await say(user, "I'm allergic to sesame, order a dosa");
+  assert.deepEqual(ask.tools, []);
+  assert.equal(ask.choices, undefined);
+});
+
+test("cheaper and quicker follow-ups retain cuisine and earlier price limits", async () => {
+  const user = await guest();
+  const initial = await say(user, "Show me South Indian food under ₹450");
+  const cheaper = await say(user, "Anything cheaper?");
+  assert.ok(cheaper.choices.length);
+  assert.ok(cheaper.choices.every(d => /dosa|vada|idli|upma|lemon rice/i.test(d.name) && d.price < initial.choices[0].price));
+  const faster = await say(user, "Anything faster?");
+  assert.ok(faster.choices.length);
+  assert.ok(faster.choices.every(d => /dosa|vada|idli|upma|lemon rice/i.test(d.name) && d.price < initial.choices[0].price &&
+    d.eta_minutes < cheaper.choices[0].eta_minutes));
+  assert.deepEqual(faster.cart.items, []);
+});
+
+test("Genie explains when no cheaper matching dosa exists", async () => {
+  const user = await guest();
+  const dosas = await say(user, "Show me dosas under ₹450");
+  const reply = await say(user, "Anything cheaper?");
+  assert.match(reply.text, /cheaper/);
+  assert.ok(reply.text.includes("₹" + dosas.choices[0].price));
+  assert.deepEqual(reply.cart.items, []);
+});
