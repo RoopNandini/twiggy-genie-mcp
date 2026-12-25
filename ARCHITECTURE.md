@@ -1,5 +1,7 @@
 # Twiggy + Genie architecture
 
+Start with [the illustrated request path](docs/START_HERE.md#follow-one-order) for a first reading. [The lessons guide](docs/LESSONS.md) connects specific failures to tests and improvements.
+
 The TypeScript app reserves src/app/api for HTTP routes, src/app/mcp for the protocol endpoint, src/app/genie for the UI and src/domain for shared services. The Python process owns catalog ingestion. It uses DATABASE_URL from the environment or root .env. PG_SOCKET optionally supplies a local Unix socket path.
 
 ## Catalog integrity
@@ -24,7 +26,7 @@ The identity migration establishes ownership before commerce fields are added. T
 
 ## Phase 2 · Commerce and simulated time
 
-The [Phase 2 walkthrough](docs/PHASE_2.md) traces search, menus, cart edits, checkout, tracking and cancellation. Every route uses the Phase 1 bearer transaction. Search combines dish-level constraints and computes travel from coordinates or a city reference point. Catalog queries select explicit columns and exclude raw_notes.
+The [Phase 2 walkthrough](docs/PHASE_2.md) traces search, menus, cart edits, checkout, tracking and cancellation. Every route uses the Phase 1 bearer transaction. Search combines dish-level constraints. [The ETA calculation](docs/PHASE_2.md#how-the-delivery-estimate-works) uses a numeric destination or the city reference point and assumes 20 km/h. A street address is saved but does not change the destination unless supplied as coordinates. Catalog queries select explicit columns and exclude raw_notes.
 
 Cart writes serialize on the owner's cart row. Checkout also takes shared locks on the restaurant, dishes and profile while checking availability and pricing. It atomically saves an order snapshot and empties the cart. A transaction rollback preserves the cart. Order reads and cancellation lock the same owner-scoped order row. Each tick catches up from placed_at using the database clock, with 15 seconds per stage. Cancellation closes when preparation begins. Orders are simulated and no money changes hands.
 
@@ -48,7 +50,7 @@ The eight tools share the existing checkout protocol. For high-value orders, a s
 
 The [chat route](src/app/api/genie/route.ts) authenticates each turn, validates the message and streams newline-delimited JSON. The browser receives tool events during execution, then reply text and a final cart snapshot after commit. If a tool fails, the transaction rolls back. A trace records attempted calls, so the final snapshot determines the displayed cart.
 
-[Search interpretation](src/genie/search.ts) extracts explicit constraints locally. When enabled, an optional chat completions endpoint receives selected unrecognized messages before the transaction starts. Its strict schema accepts only dish, cuisine, maximum price and maximum ETA. Invalid output or a timeout falls back to local matching. The model has no tool access.
+[Search interpretation](src/genie/search.ts) extracts explicit constraints locally. When enabled, an optional chat completions endpoint receives selected unrecognized messages before the transaction starts. Its strict schema accepts only a reviewed dish term, a cuisine, numeric price and ETA limits, and a fixed set of read-only conversation modes. Invalid output or a timeout falls back to local matching. The model has no tool access.
 
 The [agent](src/genie/agent.ts) locks the user's conversation row for each turn. It asks one question when the target is unclear, resolves references such as “first” against the last choices and uses the last edited dish for “make it two”. An in-process MCP client calls the same eight tools as the HTTP server under the authenticated transaction. Quantity changes and clearing use the shared cart service directly. The trace labels these as `cart.set` and `cart.clear`.
 
@@ -65,3 +67,26 @@ The browser opens an authenticated [Server-Sent Events stream](src/app/api/genie
 The expected choices come from a separate Python filter over the normalized dataset. It checks availability, profile restrictions, the requested food, budget and applicable timing constraints. A missing match requires a search and a question with no cart change. This avoids rewarding an agent that refuses every request. The [evaluation guide](docs/PHASE_6.md) describes how additional fixtures exercise paths the original catalog cannot reach.
 
 The first run exposed a budget error. “Maximum spend 300 rupees” left the search uncapped because the parser skipped the intervening noun. The [search parser](src/genie/search.ts) now recognizes spend, budget and price after max or maximum. Checking every displayed price caught the ₹343 suggestion even though the top result was within budget. The same case then passed with a highest price of ₹286.
+
+
+## Conversation safety
+
+Genie resolves locally recognized requests before considering the optional model. The model receives a selected user message and a static vocabulary. Catalog descriptions, raw notes, saved profile data, approval identifiers and tools stay outside that request. Invalid responses fall back to local parsing. Model-assisted searches require a separate user selection. The app renders facts from fresh commerce results and never displays generated instructions as menu data.
+
+[Dialogue handling](src/genie/dialogue.ts) recognizes recommendation questions and screens known injection patterns in pasted text. This check supplements the catalog field allowlist, server-side consent protocol and per-user commerce rules. A rejected message consumes the current chat prompt without placing an order. Reusing an old reply identifier cannot approve a new preview.
+
+Chat exclusions live in the account’s private Genie context. The agent filters suggestions and checks listed allergens against preview items in the same transaction. A conflict rolls back the cart mutation. Resetting conversational filters leaves profile rules intact. Independent clients use the persisted profile. See the [conversation guide](docs/PHASE_6_5A.md) for the scope and tests.
+
+## Storefront
+
+[The storefront](src/app/genie/explore.tsx) shares the session, cart, chat and delivery stream owned by [the Genie page](src/app/genie/page.tsx). The browser narrows a server-filtered catalog. The catalog route applies the profile and chat allergen exclusions before returning dishes. The food imagery is illustrative and independent of restaurant descriptions.
+
+Selecting a dish sends a structured, single-item chat command. Both the menu and chat consume the committed cart snapshot. Replacement requires a separate interaction when a restaurant differs. The history endpoint selects the current account’s latest 20 orders and derives their delivery status from the same simulator used for tracking.
+
+For a repeat order the agent reads the prior order through the owner-scoped tracking tool, locks the cart and requires it to be empty. Each line passes through the current commerce checks in one transaction. A failure rolls back the whole operation. A successful rebuild creates a new preview. Old approvals and historic prices cannot authorize checkout.
+
+## Checkout visibility and recovery
+
+Changes made through a menu or the cart drawer can produce a preview while the conversation is hidden. The client discards that prompt identifier and asks the customer to review the cart in Genie. Only a standalone yes can carry an active reply identifier. Ownership, cart integrity, expiration and single use remain enforced server-side.
+
+An interrupted stream can leave the browser unsure whether a transaction committed. The client drops pending approval and reads the authenticated account and cart once. It never automatically resubmits a cart change or checkout. If the read also fails, the cart becomes unavailable and submission stays disabled until the account refresh succeeds. The [interaction tests](tests/storefront.dom.cjs) cover both recovery paths.

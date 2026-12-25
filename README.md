@@ -6,6 +6,8 @@ The local API runs on **Next.js, TypeScript, and PostgreSQL**. Python loads the 
 
 Genie, the REST API and Model Context Protocol (MCP) clients share the same user profiles, carts and order history. Genie displays tool calls alongside the conversation and streams delivery updates to the browser.
 
+**New to the code?** [Follow one dosa order through Twiggy](docs/START_HERE.md). Find the files behind each screen, trace a request in your browser and see which problems remain open.
+
 ## Local setup
 
 Install Node.js 26.12.1 or later, npm, Python 3.10 or later, and PostgreSQL with the `createdb` utility. The bundled Inspector also supports Node.js 22.23.4+ and 24.22.1+ within those major versions. Start PostgreSQL before running the commands below.
@@ -33,10 +35,17 @@ The loader downloads [Twiggy v1](https://d2ufls9ug2ki79.cloudfront.net/uploaded/
 
 Open [Genie](http://localhost:3000/genie) after starting the server. A new browser session starts with a vegetarian guest profile in Bengaluru, a ₹500 budget and no recorded allergens. Set your preferences before searching or supply an existing bearer token in the preferences panel.
 
-Try `Show me dosa under ₹400`, then `add the first one` and `make it two`. Genie asks one question when a selection is unclear. A specific selection updates the cart and opens a preview. Only a standalone `yes` in response to that preview can place the simulated order. Above ₹2,000, Genie asks for a second `yes` tied to the total. The server checks the preview against the current cart to prevent stale or repeated approvals.
+Explore shows restaurants with eligible dishes for the current city and profile. Search by dish, cuisine or restaurant, filter by price, rating or ETA, and select a card to browse its matching menu. The heart saves a restaurant in this tab. Orders lists the latest 20 simulated orders. Selecting **Order again** rebuilds an empty cart using current prices and asks for confirmation.
+
+Choose **Ask Genie** to open the assistant. Try `Show me dosa under ₹400`, then `add the first one` and `make it two`. Genie asks one question when a selection is unclear. A specific selection updates the cart and opens a preview. Only a standalone `yes` in response to that preview can place the simulated order. Above ₹2,000, Genie asks for a second `yes` tied to the total. The server checks the preview against the current cart to prevent stale or repeated approvals.
 
 Watch the tracker advance, then try `show my usual`. Genie suggests a frequently ordered dish from your non-cancelled orders. The [Genie guide](docs/PHASE_5.md) explains how to inspect the trace, test checkout and configure optional model-assisted search. Local matching works without an API key.
 
+### Refine a recommendation
+
+Try “I had a rough day. Comfort food under ₹350 please”, followed by “Indian, but I’m bored of paneer”. Ask “Compare those”, “Why the second one?” or “Something else”. Genie checks current menu data before comparing prices, dish ratings and estimated delivery times. “Anything cheaper?” uses the first result as the price to beat.
+
+Chat allergen exclusions apply to later Genie requests for the same account. Use `reset chat filters` to clear conversational filters. Save lasting restrictions in Preferences so they also apply to REST and MCP clients. Catalog labels cannot establish kitchen cross-contact or verify unlisted ingredients.
 
 ## Try an order
 
@@ -100,6 +109,8 @@ Send JSON request bodies. The first three routes issue bearer tokens. All other 
 | `POST /api/orders/preview` | Review items, total, ETA, confirmation ID and expiry. |
 | `POST /api/orders/reconfirm` | For orders above ₹2,000, submit the preview ID, explicit approval and exact total. |
 | `POST /api/orders` | Consume a valid confirmation and place one simulated order. |
+| `GET /api/genie/catalog` | Browse eligible menus with additional chat allergen exclusions. |
+| `GET /api/orders` | List the authenticated user’s 20 most recent simulated orders. |
 | `GET /api/orders/{id}` | Retrieve the current delivery stage. |
 | `POST /api/orders/{id}/cancel` | Cancel before preparation starts. |
 
@@ -127,8 +138,11 @@ Run the MCP, Genie and Python regression suites against a running local server w
 ```sh
 npm run test:mcp
 npm run test:genie
+npm run test:ui
 .venv/bin/python -m unittest discover -s py/tests -v
 ```
+
+The [interaction suite](docs/PHASE_6_5C.md) checks the storefront in jsdom. Offline cases cover filtering, keyboard navigation and recovery. Live cases use the local server to exercise checkout and repeat approval.
 
 ## Intent evaluation
 
@@ -147,6 +161,8 @@ These figures reflect one local production build with four workers and local mat
 
 ## Documentation
 
+- [Beginner guide and file map](docs/START_HERE.md)
+- [Problems, fixes and possible improvements](docs/LESSONS.md)
 - [Architecture and data boundaries](ARCHITECTURE.md)
 - [Catalog ingestion](docs/PHASE_0.md)
 - [Authentication and profile isolation](docs/PHASE_1.md)
@@ -155,3 +171,7 @@ These figures reflect one local production build with four workers and local mat
 - [MCP client guide](docs/PHASE_4.md)
 - [Genie chat and live tracking](docs/PHASE_5.md)
 - [Intent evaluation and results](docs/PHASE_6.md)
+- [Conversational recommendations and injection tests](docs/PHASE_6_5A.md)
+- [Storefront and ordering walkthrough](docs/PHASE_6_5B.md)
+- [Interaction tests and recovery](docs/PHASE_6_5C.md)
+- [Detailed code walkthrough](docs/CODE_WALKTHROUGH.md) — input validation, identity, SQL and catalog ingestion

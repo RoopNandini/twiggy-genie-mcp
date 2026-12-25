@@ -157,3 +157,9 @@ Close the files and draw the two requests from memory. Then check these answers.
 | How does the server recover the user without storing the original token? | It hashes the presented token and looks up the matching digest. |
 | Why can't Asha change Ravi's profile by adding his ID to the JSON? | Strict validation rejects the extra field. The update uses the authenticated owner's ID. |
 | What would you inspect if a test returned 401 rather than 400? | Start with the bearer header and token lookup. The profile PUT handler authenticates before parsing the body. |
+
+## What if someone knows another customer’s order ID?
+
+The two-user test checks both reads and writes. A PostgreSQL administrator can bypass row policies, so a test using that role alone cannot prove the database protection. Run the same test under an ordinary application role as a follow-up.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#risks-covered-by-tests)

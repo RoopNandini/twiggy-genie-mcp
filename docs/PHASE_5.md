@@ -61,3 +61,9 @@ npm run test:genie
 ```
 
 Read the [parser tests](../tests/genie.test.ts) for filter refinement and mocked model replies. The [HTTP tests](../tests/genie.http.mjs) show the messages sent over the wire, including two concurrent replies to one approval prompt.
+
+## Why ask for a fresh preview?
+
+A menu can update a cart while the approval prompt is hidden. The page discards that hidden approval. A useful next step is to show the exact line that changed when someone returns to chat.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#risks-covered-by-tests)

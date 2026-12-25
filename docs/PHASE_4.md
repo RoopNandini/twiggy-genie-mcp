@@ -77,3 +77,9 @@ npm run test:mcp
 ```
 
 [The HTTP tests](../tests/mcp.http.mjs) use a running seeded server, create disposable users and place simulated orders. They run Inspector discovery and a cart call, then exercise every tool with the SDK client. Set TWIGGY_URL for a different local port. The test script accepts only loopback URLs.
+
+## How do we know a tool is safe to call?
+
+A tool can appear in Inspector yet accept the wrong input or expose another account’s data. The HTTP suite calls tools with real test accounts. A next step is to run the same invalid requests through REST and MCP and compare the resulting cart state.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#risks-covered-by-tests)

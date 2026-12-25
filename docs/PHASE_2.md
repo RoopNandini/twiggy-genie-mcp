@@ -13,6 +13,18 @@ Trace one Mysore Masala Dosa through the API. The [Phase 1 identity](PHASE_1.md)
 | [Tracking](../src/app/api/orders/%5Bid%5D/route.ts) and [cancellation](../src/app/api/orders/%5Bid%5D/cancel/route.ts) | Both call [tick](../src/domain/commerce/orders.ts) to calculate the current stage from PostgreSQL time. |
 | [Integration tests](../tests/commerce.test.ts) | Uses a temporary schema and controlled menu prices, closing times and order ages. Look for age() to see how tests avoid waiting a minute. |
 
+## How the delivery estimate works
+
+Start with the [D0001 database query](PHASE_0.md#2-trace-one-real-dish). The restaurant row supplies latitude and longitude. The dish row supplies 10 minutes of preparation. The customer profile supplies a city and an optional address.
+
+1. In [catalog.ts](../src/domain/commerce/catalog.ts), find `travelMinutes`. A numeric pair such as `12.9716,77.5946` sets the destination. An empty address or ordinary street name uses the city reference point. The app does not currently translate street names to coordinates.
+2. The function measures straight-line distance across the Earth's surface. At an assumed 20 km/h, each kilometre takes 3 minutes. Round the travel time up to the next whole minute.
+3. For D0001 and the default Bengaluru point, the trip takes 25 minutes. Add 10 minutes of cooking for a **35-minute estimate**. Another dish from R001 can have a different estimate because preparation times vary.
+4. In [cart.ts](../src/domain/commerce/cart.ts), find `Math.max`. The cart assumes parallel preparation. A 10-minute dish and a 15-minute dish with a 25-minute trip give 40 minutes in total.
+5. In [orders.ts](../src/domain/commerce/orders.ts), find `elapsed`. The simulated tracker advances every 15 seconds so you can watch a demo. It runs independently of the estimated travel and preparation minutes.
+
+**Try a prediction.** If the delivery coordinates exactly equal the restaurant coordinates, the computed trip takes zero minutes. The displayed ETA still includes preparation. See [the location limitation](LESSONS.md#different-addresses-gave-the-same-eta) for how this could improve.
+
 ## Run the example
 
 With local Postgres running, use the [setup instructions](../README.md#local-setup) for a fresh checkout. If you completed Phase 1, run these from the project root.
@@ -100,3 +112,9 @@ Run the combined identity and commerce suite with a dedicated local test databas
 ```sh
 TEST_DATABASE_URL=postgresql://localhost:5432/twiggy_test npm test
 ```
+
+## How accurate is the estimate?
+
+For R001, an empty address and the text `Koramangala` both give 25 minutes of travel. Entering the restaurant’s own coordinates `13.04221,77.61355` gives zero travel minutes. The simplest improvement is to show when the estimate uses the city centre.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#different-addresses-gave-the-same-eta)

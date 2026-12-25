@@ -58,3 +58,9 @@ Exactly ₹2,000 requires the regular preview only. A customer's default budget 
 | 409 | Extra approval missing or total changed | Review the current amount and obtain explicit approval. |
 
 [Unit tests](../tests/safety.test.ts) cover diet combinations and labels. [Database tests](../tests/commerce.test.ts) exercise races, transaction rollback and confirmation binding. [Python tests](../py/tests/test_guardrails.py) send requests to a running server with the original dataset.
+
+## What happens if checkout is retried?
+
+Two requests can arrive before the first response reaches the customer. The database allows only one to consume the approval. A useful next test would drop the successful response and verify that a reconnect shows the existing receipt.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#risks-covered-by-tests)

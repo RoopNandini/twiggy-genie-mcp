@@ -1,6 +1,6 @@
 # Phase 0 · From a ZIP file to a restaurant menu
 
-**What can you do today?** Load the Twiggy catalog into PostgreSQL, look up a dish and its restaurant with SQL, and run a Next.js site locally. The site and the loader run independently. Opening Genie does not run Python, and seeding PostgreSQL does not change the page yet.
+**Goal** — Load the catalog into PostgreSQL and find a dish using SQL. The Python importer and the Next.js server run separately. Once the import commits, the next catalog request can read the new rows.
 
 ## 1. Follow the two paths
 
@@ -10,7 +10,7 @@ python py/seed.py                         npm run dev
        ├── dataset() ← ZIP download or cache   └── Next.js App Router
        ├── normalize()                              ├── / → /genie
        ├── connect() ← DATABASE_URL                 ├── GET /api
-       └── seed() ← py/schema.sql                   └── POST /mcp (501)
+       └── seed() ← py/schema.sql                   └── POST /mcp (authenticated)
               │
               └── PostgreSQL
                    ├── restaurants ← dishes.restaurant_id
@@ -70,14 +70,14 @@ All paths below are relative to the repository root. In the App Router, a folder
 | [tsconfig.json](../tsconfig.json) | Strict type checks and the @/ alias | TypeScript resolves @/ to src/ |
 | [src/app/layout.tsx](../src/app/layout.tsx) | HTML shell and title | Wraps the rendered page in the body |
 | [src/app/page.tsx](../src/app/page.tsx) | Home page redirect | Sends visitors from / to /genie |
-| [src/app/genie/page.tsx](../src/app/genie/page.tsx) | Visible placeholder | Shows that ordering is unavailable |
+| [src/app/genie/page.tsx](../src/app/genie/page.tsx) | Genie screen | Loads the session and renders the storefront and chat |
 | [src/app/api/route.ts](../src/app/api/route.ts) | GET handler | Returns the service name and phase without querying Postgres |
-| [src/app/mcp/route.ts](../src/app/mcp/route.ts) | POST handler | Returns HTTP 501 because the Model Context Protocol endpoint is a placeholder |
+| [src/app/mcp/route.ts](../src/app/mcp/route.ts) | MCP endpoint | Checks identity and connects clients to the eight commerce tools |
 | [src/domain/.gitkeep](../src/domain/.gitkeep) | Empty file | Keeps the shared services folder in Git |
 | [py/requirements.txt](../py/requirements.txt) | Python packages | pg8000 talks to Postgres and python-dotenv reads .env |
 | [py/seed.py](../py/seed.py) | Loader functions | Reads the archive and runs the schema |
 | [py/schema.sql](../py/schema.sql) | Tables, keys and constraints | Defines which records PostgreSQL accepts |
-| [py/evals.py](../py/evals.py) | Placeholder docstring | No evaluations run yet |
+| [py/evals.py](../py/evals.py) | Intent evaluation | Reuses the archive to test Genie and MCP |
 | [py/tests/.gitkeep](../py/tests/.gitkeep) | Empty file | Keeps the test directory in Git |
 
 Your working directory can also contain `.venv/` for Python packages, `node_modules/` for JavaScript packages, `.next/` for generated web files and `data/` for the ZIP. Git ignores these local copies. Never put real credentials in tracked files.
@@ -101,6 +101,12 @@ curl -i http://localhost:3000/api
 curl -i -X POST http://localhost:3000/mcp
 ```
 
-Expect HTTP 200 with the service name and phase, then HTTP 501 for the reserved endpoint. Open [the home page](http://localhost:3000/) and check that the URL changes to `/genie`.
+Expect HTTP 200 with service metadata, then HTTP 401 because the MCP request has no bearer token. Open [the home page](http://localhost:3000/) and check that it redirects to `/genie`.
 
-**Can the site load if Postgres is stopped?** Yes. The pages and API are static placeholders. To verify the database, use the dish query above. A working page alone only verifies the web side.
+**Can the site load if PostgreSQL is stopped?** The page shell and service metadata can still load. A working session, menu and cart require PostgreSQL. See [the request map](START_HERE.md#follow-one-order).
+
+## Why keep raw notes?
+
+Eight descriptions contained instructions. The importer separates all descriptions so a new wording cannot slip through a keyword filter. A useful next check is to prove that the account running the web app cannot read the quarantined table.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#risks-covered-by-tests)

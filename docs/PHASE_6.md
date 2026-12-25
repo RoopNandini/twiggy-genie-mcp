@@ -86,3 +86,9 @@ The first result was ₹272 in both runs. Looking only at the selected dish woul
 - **Agent calls** count each started tool once, including blocked attempts and local cart edits. The separate `probes` list contains evaluator calls to MCP.
 - **Latency** measures elapsed time per case from token creation through verification. The p95 is the nearest-rank 95th percentile. Concurrent cases overlap.
 - **Cost** covers external model inference only. Local matching costs $0 in model calls. A configured provider yields JSON `null` because provider usage and pricing are unavailable.
+
+## What did one failed case teach us?
+
+An unrecognized spending phrase let an expensive suggestion through. Keeping the failed report makes the fix measurable. Extend the benchmark with requests that mix total budgets, per-person limits and time constraints.
+
+[File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#a-300-request-returned-a-343-dosa)
