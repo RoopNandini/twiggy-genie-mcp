@@ -8,12 +8,19 @@ Genie, the REST API and Model Context Protocol (MCP) clients share the same user
 
 **New to the code?** [Follow one dosa order through Twiggy](docs/START_HERE.md). Find the files behind each screen, trace a request in your browser and see which problems remain open.
 
+## Choosing from a shortlist
+
+Ask for “South Indian under ₹400”, then try “Which one would you personally go for?” and “Which would hurt my wallet the least?” Genie revisits the same dishes, checks them against the current menu, and gives one recommendation at a time. You can change your mind before saying “add it”. A recommendation alone leaves the cart unchanged.
+
+The optional `npm run model:setup` step downloads and verifies about 23 MB of [MiniLM model files](https://huggingface.co/Xenova/all-MiniLM-L6-v2). Inference runs on the Next.js server. Skip that step or set `GENIE_LOCAL_MODEL=off` for rule-based matching. The local model needs no API key. A separately configured remote endpoint can receive unresolved requests as described in the [Genie guide](docs/PHASE_5.md).
+
 ## Local setup
 
 Install Node.js 26.12.1 or later, npm, Python 3.10 or later, and PostgreSQL with the `createdb` utility. The bundled Inspector also supports Node.js 22.23.4+ and 24.22.1+ within those major versions. Start PostgreSQL before running the commands below.
 
 ```sh
 npm ci
+npm run model:setup
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r py/requirements.txt

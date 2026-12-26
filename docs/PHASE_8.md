@@ -7,10 +7,13 @@ The repository contains one Next.js server and one PostgreSQL database. Python i
 Follow [local setup](../README.md#local-setup). Stop the development server before building in the same directory.
 
 ```sh
+npm run model:setup
 npm run typecheck
 npm run build
 npm start
 ```
+
+The Docker build downloads the model and tokenizer from a pinned revision and checks their SHA-256 digests. It also downloads the catalog. The running container reads these files locally. A build needs outbound access to the package registries, Hugging Face and the dataset host. The local encoder needs no API key.
 
 In a second terminal run `TWIGGY_URL=http://localhost:3000 npm run smoke`. This creates a guest, checks all eight tool names and reads a menu. It does not place an order or print a token.
 
@@ -20,6 +23,7 @@ In a second terminal run `TWIGGY_URL=http://localhost:3000 npm run smoke`. This 
 | [.dockerignore](../.dockerignore) | Limits the build inputs so local secrets, database dumps and cached archives stay outside the build context. | Check the allowlist if a required file is missing. |
 | [render.yaml](../render.yaml) | Defines a web service and a database in the same region. The provider injects the private connection string. | Confirm the selected plan is available and review the estimated cost before provisioning. |
 | [migrate.mjs](../scripts/migrate.mjs) and [seed.py](../py/seed.py) | Create the tables and import the catalog at startup. Both must succeed before Next.js listens. | Check the service logs for the first failing command. Use a PostgreSQL URL without query parameters for this importer. |
+| [Model setup](../scripts/setup-model.mjs) | Verifies MiniLM weights and tokenizer files before packaging them. | If validation fails, inspect the download and pinned source. Run `TEST_GENIE_MODEL=1 npm run test:genie` locally to check that inference works. |
 | [Health route](../src/app/api/health/route.ts) | Returns 200 once catalog counts and required tables are present, otherwise 503. | A successful metadata response at /api alone does not establish database readiness. |
 | [Smoke check](../scripts/smoke.mjs) | Requests the web page, rejects anonymous MCP access, issues a token and calls the tools through the SDK. | Use the service origin without a path. A 401 from anonymous MCP is expected. |
 
@@ -28,7 +32,7 @@ In a second terminal run `TWIGGY_URL=http://localhost:3000 npm run smoke`. This 
 1. Push the release to the [public repository](https://github.com/RoopNandini/twiggy-genie-mcp) and check that `render.yaml` is visible on `main`.
 2. In [Render](https://dashboard.render.com/), create a Blueprint from the repository. Select the branch containing the release. Review the web service and database before applying the plan. See the [Blueprint reference](https://render.com/docs/blueprint-spec).
 3. The blueprint requests free plans. Check [Render’s limits](https://render.com/docs/free) before relying on them. Free databases expire after 30 days and idle web services can take time to wake up. Use a durable database with backups if the demo must remain available longer.
-4. Wait for the service to become healthy. Copy its assigned HTTPS origin. The server uses the platform's PORT variable. Leave optional model credentials blank for deterministic local matching. For a browser MCP client on another origin, set MCP_ALLOWED_ORIGIN to its exact trusted origin.
+4. Wait for the service to become healthy. Copy its assigned HTTPS origin. The server uses the platform's PORT variable. Leave remote model credentials blank to use the bundled local encoder and rules. For a browser MCP client on another origin, set MCP_ALLOWED_ORIGIN to its exact trusted origin.
 5. Verify the assigned origin from the repository root. Replace the example domain with the real one.
 
 ```sh

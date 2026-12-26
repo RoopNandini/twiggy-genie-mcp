@@ -18,3 +18,4 @@
 **/*.key
 **/*.pem
 **/*.zip
+!scripts/setup-model.mjs
