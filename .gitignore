@@ -20,3 +20,6 @@ next-env.d.ts
 
 # Local benchmark reruns. Keep the reviewed before/after reports.
 py/eval_results/run-*.json
+.vercel/
+.render/
+*.env

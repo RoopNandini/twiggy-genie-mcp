@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "test": "tsx --test tests/*.test.ts",
+    "smoke": "node scripts/smoke.mjs",
     "test:mcp": "node --test tests/mcp.http.mjs",
     "test:genie": "node --test tests/genie.http.mjs",
     "test:ui": "node --require tsx/cjs --test tests/storefront.dom.cjs"

@@ -98,3 +98,9 @@ Roman Hindi phrases pass through a deterministic vocabulary before search. Only 
 Group invitations carry a random UUID in a URL fragment. The server authenticates each participant separately. Shared tables hold anonymous seat assignments and dish selections, while personal profiles and carts retain their owner policies. The group service derives member IDs from the locked group, scopes safety reads to each member and restores the requesting identity before writing to the host cart.
 
 The host freezes the group into an empty cart. Preview and placement recheck the menu against every participant and bind the group, picks and current restrictions to the cart hash. Clearing the cart unlocks the basket. Successful placement marks the group ordered in the same transaction as confirmation consumption. See the [Phase 7 walkthrough](docs/PHASE_7.md).
+
+## Release and destination data
+
+[Destination controls](src/app/genie/destination.tsx) request browser coordinates on demand. Saving preferences persists the coordinate pair in the existing address field. A city change clears the draft destination. Catalog and cart calculations share the same distance function. Menus expose a rounded distance and destination type. The owner can retrieve the full saved point through the authenticated profile. Existing checkout snapshots bind the saved address, so changing it invalidates a previous preview.
+
+[The deployment guide](docs/PHASE_8.md) follows the image from build through database setup and the authenticated smoke check. The same Node service serves Genie, REST and Streamable HTTP. A database-backed readiness probe distinguishes an available server from an initialized catalog.

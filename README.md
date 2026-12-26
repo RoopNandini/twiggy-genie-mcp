@@ -31,9 +31,15 @@ npm run dev
 
 The loader downloads [Twiggy v1](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies the archive checksum, and caches it under `data/`. Repeating the import with unchanged data should report `changed=0` for each table.
 
+## Deployment
+
+The [release guide](docs/PHASE_8.md) covers the Docker image, Render Blueprint, database initialization and remote verification. Run `TWIGGY_URL=http://localhost:3000 npm run smoke` against a running local instance. Use the assigned HTTPS origin to verify a hosted instance.
+
 ## Order with Genie
 
 Open [Genie](http://localhost:3000/genie) after starting the server. A new browser session starts with a vegetarian guest profile in Bengaluru, a ₹500 budget and no recorded allergens. Set your preferences before searching or supply an existing bearer token in the preferences panel.
+
+Choose **Preferences → Use my location** or enter latitude and longitude. Check the city, then save. The saved point replaces the profile address. Selecting **Use city centre** clears it. The app labels the destination used for straight-line distance and ETA. Street addresses are stored as text without geocoding. Use a fictional coordinate pair for a public demo.
 
 Explore shows restaurants with eligible dishes for the current city and profile. Search by dish, cuisine or restaurant, filter by price, rating or ETA, and select a card to browse its matching menu. The heart saves a restaurant in this tab. Orders lists the latest 20 simulated orders. Selecting **Order again** rebuilds an empty cart using current prices and asks for confirmation.
 
@@ -101,6 +107,26 @@ Connect to `http://localhost:3000/mcp` using Streamable HTTP. Send `Authorizatio
 
 The [MCP client guide](docs/PHASE_4.md) includes an Inspector example, the tool arguments and the additional approval step for orders above ₹2,000.
 
+### Example client configuration
+
+For a client that supports Streamable HTTP and custom headers, supply the following values in its private configuration. Replace the placeholder with a fresh token from [Try an order](#try-an-order) and use your HTTPS endpoint when connecting remotely. Never commit a populated configuration.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer <YOUR_TOKEN>" }
+    }
+  }
+}
+```
+
+### Why a preview is required
+
+Genie asks a clarifying question when several actions are plausible. A specific dish selection can update the cart. Only an explicit `yes` tied to a visible preview can authorize checkout in chat. The server checks the owner, cart contents, profile, five-minute expiry and single use of `confirmation_id` in code. This prevents a stale message or a menu instruction from authorizing a changed order. See [checkout authorization](ARCHITECTURE.md#checkout-authorization).
+
 ## REST API reference
 
 Send JSON request bodies. The first three routes issue bearer tokens. All other routes below require `Authorization: Bearer <token>`.
@@ -118,6 +144,9 @@ Send JSON request bodies. The first three routes issue bearer tokens. All other 
 | `POST /api/orders/preview` | Review items, total, ETA, confirmation ID and expiry. |
 | `POST /api/orders/reconfirm` | For orders above ₹2,000, submit the preview ID, explicit approval and exact total. |
 | `POST /api/orders` | Consume a valid confirmation and place one simulated order. |
+| `GET /api/genie`, `POST /api/genie` | Load the current session or stream a chat turn. |
+| `POST /api/groups` | Create, join, read, edit or lock a shared basket. |
+| `GET /api/genie/{id}/events` | Stream updates for an owned order. |
 | `GET /api/genie/catalog` | Browse eligible menus with additional chat allergen exclusions. |
 | `GET /api/orders` | List the authenticated user’s 20 most recent simulated orders. |
 | `GET /api/orders/{id}` | Retrieve the current delivery stage. |
@@ -130,6 +159,8 @@ Send JSON request bodies. The first three routes issue bearer tokens. All other 
 - **Confirmation.** Every order requires a single-use `confirmation_id`. Cart edits invalidate the preview. Totals above ₹2,000 require a separate approval of the amount. The [checkout guide](docs/PHASE_3.md) includes the request format and error cases.
 - **Delivery.** Tracking and cancellation calculate the current stage from database time. The simulator advances every 15 seconds from placed to accepted, preparing, out for delivery and delivered.
 - **Catalog text.** The loader isolates descriptions in `raw_notes`. Commerce responses expose selected fields and reviewed product labels.
+
+The public readiness endpoint is `GET /api/health`. It returns 503 if the required database schema or seeded catalog is unavailable.
 
 ## Verification
 
@@ -170,6 +201,7 @@ These figures reflect one local production build with four workers and local mat
 
 ## Documentation
 
+- [Deploy and verify the release](docs/PHASE_8.md)
 - [Beginner guide and file map](docs/START_HERE.md)
 - [Problems, fixes and possible improvements](docs/LESSONS.md)
 - [Architecture and data boundaries](ARCHITECTURE.md)
