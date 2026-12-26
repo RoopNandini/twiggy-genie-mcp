@@ -364,3 +364,48 @@ test("location requires a click, supports manual fallback and discards a cancell
   await user.click(button("Preferences"));
   assert.equal(screen.getByLabelText("Address or coordinates").value,"");
 });
+
+test("Stop listening keeps the recognizer alive for a revised final transcript", async t=>{
+  let mic, stopped=false, aborted=false;
+  window.webkitSpeechRecognition=class {
+    start(){mic=this;this.onstart();}
+    stop(){stopped=true;}
+    abort(){aborted=true;}
+  };
+  t.after(()=>{delete window.webkitSpeechRecognition;});
+  const user=mount(t);
+  await user.click(await ready("Ask Genie"));
+  const input=screen.getByLabelText("Message Genie");
+  await user.type(input,"Find");
+  await user.click(await ready("Dictate"));
+  assert.equal(mic.interimResults,true);
+  const result=(transcript,isFinal)=>Object.assign([{transcript}],{isFinal});
+  mic.onresult({results:[result("dose",false)]});
+  await screen.findByText(/Hearing “dose”/);
+  assert.equal(input.value,"Find");
+  await user.click(button("Stop listening"));
+  assert.ok(stopped && !aborted);
+  mic.onresult({results:[result("dosa",true),result("under 500",true)]});
+  mic.onend();
+  await waitFor(()=>assert.equal(input.value,"Find dosa under 500"));
+});
+
+test("permission and network failures allow an immediate retry and ignore late events", async t=>{
+  let mic;
+  window.SpeechRecognition=class {start(){mic=this;} abort(){}};
+  t.after(()=>{delete window.SpeechRecognition;});
+  const user=mount(t);
+  await user.click(await ready("Ask Genie"));
+  await user.click(await ready("Dictate"));
+  const first=mic;
+  first.onerror({error:"not-allowed"});
+  await screen.findByText(/Microphone blocked/);
+  await user.click(await ready("Dictate"));
+  first.onend();
+  mic.onerror({error:"network"});
+  mic.onend();
+  await screen.findByText(/Speech service unreachable/);
+  await user.click(await ready("Dictate"));
+  mic.onend();
+  await screen.findByText(/No speech detected/);
+});
