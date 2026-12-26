@@ -5,10 +5,11 @@ import { ArrowUp, Check, ChevronDown, Clock3, Code2, Leaf, Loader, MapPin, Minus
   Heart, Compass, ReceiptText, Sparkles, Sprout, Star, UserRound, X } from "lucide-react";
 import type { Cart, Choice, Order, Profile, Trace } from "@/genie/types";
 import { Dumpling, Food, Bag } from "./art";
-import { api, chat, cities, diets, follow, guest, initial } from "./client";
+import { api, chat, diets, follow, guest, initial } from "./client";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import { Explore, type View } from "./explore";
+import { Destination } from "./destination";
 import { Voice } from "./voice";
 import "./voice.css";
 import "./genie.css";
@@ -55,6 +56,7 @@ export default function Genie() {
   const [busy,setBusy] = useState(false);
   const [approval,setApproval] = useState<string>();
   const [error,setError] = useState("");
+  const [settingsRevision,resetSettings] = useState(0);
   const [retry,setRetry] = useState(0);
   const [mobileCart,setMobileCart] = useState(false);
   const [disconnected,setDisconnected] = useState(false);
@@ -308,16 +310,16 @@ export default function Genie() {
     <dialog ref={drawer} aria-label="Shopping cart" className="drawer" onClose={() => setMobileCart(false)}
       onClick={e => { if (e.target === drawer.current) setMobileCart(false); }}>{mobileCart && panel}</dialog>
     <dialog ref={dialog} aria-label="Preferences" onClose={e => {
+      resetSettings(n=>n+1);
       e.currentTarget.querySelector("form")?.reset();
       e.currentTarget.querySelector("details")?.removeAttribute("open");
       if (token && cart) setError("");
     }}>
       <form onSubmit={save} key={JSON.stringify(profile)}>
         <h2>Preferences<button type="button" aria-label="Close settings" onClick={() => dialog.current?.close()}><X/></button></h2>
-        <label>City<select name="city" defaultValue={profile.city}>{cities.map(c => <option key={c}>{c}</option>)}</select></label>
+        <Destination key={settingsRevision} profile={profile}/>
         <label>Diet<select name="diet" defaultValue={profile.diet}>{Object.entries(diets).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Usual budget (₹)<input type="number" name="default_budget" min="1" required defaultValue={profile.default_budget}/></label>
-        <label>Address or coordinates<input name="address" maxLength={500} defaultValue={profile.address}/></label>
         <fieldset><legend>Allergens to avoid</legend>{[...new Set(["peanut","tree_nut","gluten","dairy","egg","soy","shellfish",...profile.allergens])].map(tag => <label key={tag}><input type="checkbox" name="allergens" value={tag} defaultChecked={profile.allergens.includes(tag)}/>{tag.replaceAll("_"," ")}</label>)}</fieldset>
         <details><summary>Switch account</summary><label>Existing bearer token<input name="token" type="password" autoComplete="off" placeholder="Leave blank to keep this session"/></label>
           <button type="button" onClick={() => session()}>Start a new guest session</button></details>

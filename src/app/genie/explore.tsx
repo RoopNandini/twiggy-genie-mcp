@@ -1,3 +1,4 @@
+import { coordinates } from "@/domain/location";
 import { Suggestion } from "./context";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpDown, Check, ChevronLeft, ChevronRight, Clock3, Heart, History,
@@ -163,6 +164,7 @@ export function Explore({ token, profile, view, cart, order, favorite, busy, err
       <div className="heading"><h2>{term ? "Search results" : group ? group + " near you" : view === "Saved" ? "Your favorites" : "Restaurants near you"}</h2>
         <label className="sort"><ArrowUpDown size={16}/>{sorts[sort]}<select aria-label="Sort restaurants" value={sort} onChange={e => setSort(Number(e.target.value))}>
           {sorts.map((v,i) => <option key={v} value={i}>{v}</option>)}</select></label></div>
+      <button className="destinationNote" onClick={preferences}>Delivery to {coordinates(profile.address) ? "your saved point" : profile.city+" city centre"} · Change</button>
       <div className="filters">
         <button onClick={preferences}><Leaf size={15}/>{diets[profile.diet]}</button>
         <button aria-pressed={fast} onClick={() => setFast(!fast)}><Clock3 size={15}/>Within 30 min</button>
@@ -179,12 +181,12 @@ export function Explore({ token, profile, view, cart, order, favorite, busy, err
           onClick={() => { setSelected(r); setDish(""); setReplace(""); menu.current?.showModal(); }}>
           <RestaurantPhoto cover={r.cover}/><span className="eta"><Clock3 size={13}/>{r.featured.eta_minutes} min</span>
           <span className="title">{r.featured.name}<b title="Restaurant rating"><Star size={13} fill="currentColor"/>{r.rating.toFixed(1)}</b></span>
-          <span className="sub">₹{r.featured.price} · {r.cuisine}</span>
+          <span className="sub">₹{r.featured.price} · {r.cuisine}{r.distance_km != null && " · "+r.distance_km+" km"}</span>
           <span className="sub venue">At {r.name}</span>
         </button>
         <HeartButton name={r.name} on={saved.includes(r.id)} toggle={() => toggle(r.id)}/>
       </article>)}</div>
-      <p className="caption">Illustrative food imagery · Simulated orders · Estimates vary by dish</p>
+      <p className="caption">Straight-line distances to {coordinates(profile.address) ? "your saved point" : profile.city+" city centre"} · Illustrative images · Simulated orders</p>
     </section>
     <dialog className="menuSheet" ref={menu} aria-label="Restaurant menu" onClick={e => { if (e.target === menu.current) menu.current.close(); }}>
       {selected && <div>

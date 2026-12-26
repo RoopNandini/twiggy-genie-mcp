@@ -115,6 +115,6 @@ TEST_DATABASE_URL=postgresql://localhost:5432/twiggy_test npm test
 
 ## How accurate is the estimate?
 
-For R001, an empty address and the text `Koramangala` both give 25 minutes of travel. Entering the restaurant’s own coordinates `13.04221,77.61355` gives zero travel minutes. The simplest improvement is to show when the estimate uses the city centre.
+For R001, an empty address and the text `Koramangala` both give 25 minutes of travel. Entering the restaurant’s own coordinates `13.04221,77.61355` gives zero travel minutes. Explore now labels the city-centre fallback. Choose **Use my location** in Preferences to save a point instead.
 
 [File map](START_HERE.md#find-the-code) · [Related lessons](LESSONS.md#different-addresses-gave-the-same-eta)

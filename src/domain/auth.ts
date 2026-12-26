@@ -1,3 +1,4 @@
+import { coordinates } from "./location";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -17,7 +18,7 @@ const credentials = {
 export const loginInput = z.strictObject(credentials);
 export const profileInput = preferences.omit({ budget: true }).extend({
   default_budget: preferences.shape.budget,
-  address: z.string().trim().max(500).default(""),
+  address: z.string().trim().max(500).refine(value => coordinates(value) !== null).default(""),
 });
 export const signupInput = profileInput.extend(credentials);
 

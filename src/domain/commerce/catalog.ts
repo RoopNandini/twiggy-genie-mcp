@@ -1,3 +1,4 @@
+import { coordinates } from "../location";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { blocked, diets } from "./safety";
@@ -10,9 +11,9 @@ const centers: Record<string, [number, number]> = {
   chennai: [13.0827, 80.2707], pune: [18.5204, 73.8567],
 };
 
-export function travelMinutes(lat: number, lng: number, city: string, address: string) {
-  const coords = address.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-  const destination = coords ? [Number(coords[1]), Number(coords[2])] : centers[city.toLowerCase()];
+function trip(lat: number, lng: number, city: string, address: string) {
+  const point = coordinates(address);
+  const destination = point === undefined ? centers[city.toLowerCase()] : point;
   if (!Array.isArray(destination) || Math.abs(destination[0]) > 90 || Math.abs(destination[1]) > 180) {
     throw new AuthError(400, "Unsupported delivery coordinates or city");
   }
@@ -21,7 +22,12 @@ export function travelMinutes(lat: number, lng: number, city: string, address: s
   const a = Math.sin((toLat - lat) * rad / 2) ** 2 +
     Math.cos(lat * rad) * Math.cos(toLat * rad) * Math.sin((toLng - lng) * rad / 2) ** 2;
   const km = 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, a)));
-  return Math.ceil(km * 60 / 20);
+  return { travel_minutes: Math.ceil(km * 60 / 20), distance_km: Number(km.toFixed(1)),
+    destination: point ? "coordinates" : "city_centre" };
+}
+
+export function travelMinutes(lat: number, lng: number, city: string, address: string) {
+  return trip(lat,lng,city,address).travel_minutes;
 }
 
 const price = z.coerce.number().int().nonnegative();
@@ -53,17 +59,17 @@ export async function catalog(db: PoolClient, owner: string, f: z.infer<typeof f
 
   const groups = new Map<string, {
     id: string; name: string; city: string; cuisine: string; rating: number;
-    travel_minutes: number; dishes: { id: string; name: string; rating: number; diet: string; allergens: string[]; spice_level: number; price: number; prep_minutes: number; eta_minutes: number }[];
+    travel_minutes: number; distance_km:number; destination:string; dishes: { id: string; name: string; rating: number; diet: string; allergens: string[]; spice_level: number; price: number; prep_minutes: number; eta_minutes: number }[];
   }>();
   for (const row of rows) {
     if (blocked(row)) continue;
     const { id, name, city, cuisine, rating, lat, lng, address } = row;
-    const travel = travelMinutes(lat, lng, city, address);
-    const eta = row.prep_minutes + travel;
+    const travel = groups.get(id) ?? trip(lat, lng, city, address);
+    const eta = row.prep_minutes + travel.travel_minutes;
     if (f.max_eta !== undefined && eta > f.max_eta) continue;
     if (!groups.has(id)) groups.set(id, {
       id, name: labels.restaurant(name), city: labels.city(city), cuisine: labels.cuisine(cuisine),
-      rating, travel_minutes: travel, dishes: [],
+      rating, ...travel, dishes: [],
     });
     groups.get(id)!.dishes.push({
       id: row.dish_id, name: labels.dish(row.dish_name), rating: row.dish_rating,

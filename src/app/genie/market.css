@@ -177,3 +177,7 @@ body:has(.genie dialog[open]) { overflow:hidden }
   .genie .composer input { scroll-margin-block:25px }
 }
 .eatery .venue { margin-top:4px; font-weight:600 }
+.genie .destinationNote,.genie .destinationActions button { color:var(--green); font-size:13px; font-weight:650; min-height:38px }
+.genie .destinationActions { display:flex; gap:12px; justify-content:space-between; flex-wrap:wrap }
+.genie .destinationNote + .filters { margin-top:4px }
+.genie dialog:has(.destinationActions) { max-height:90dvh; overflow-y:auto }

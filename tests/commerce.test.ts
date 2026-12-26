@@ -334,3 +334,20 @@ test("allergy changes after preview and expired invites fail closed", async () =
   await pool().query("UPDATE meal_groups SET expires_at=now() WHERE id=$1",[id]);
   assert.equal((await groups(req(friend,{action:"join",id}))).status,404);
 });
+
+test("delivery point updates restaurant and cart ETA and invalidates stale approval",async ()=>{
+  const a=await user();
+  const save=(address:string)=>profile(req(a,{address,city:"Pune",diet:"veg",allergens:[],default_budget:500}));
+  await cart.POST(req(a,item()));
+  const before=await ticket(a);
+  assert.equal((await save("91, 0")).status,400);
+  assert.equal((await save("18.6204, 73.8567")).status,200);
+  const [r]=await (await search(req(a))).json();
+  assert.equal(r.destination,"coordinates");
+  assert.equal(r.distance_km,11.1);
+  assert.equal(r.travel_minutes,34);
+  assert.equal((await (await cart.GET(req(a))).json()).eta_minutes,54);
+  assert.equal((await place(req(a,before))).status,409);
+  await save("Example Road");
+  assert.equal((await (await search(req(a))).json())[0].destination,"city_centre");
+});

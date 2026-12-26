@@ -28,7 +28,9 @@ Use this page when explaining a design decision. Start with what a customer coul
 
 **Current limitation.** [The worked example](PHASE_2.md#how-the-delivery-estimate-works) shows the calculation. A delivery estimate can look more precise than the available location data supports.
 
-**Next improvement.** Label city-based estimates explicitly. Offer an opt-in location picker, let the customer verify a destination pin, and retain manual entry when permission is denied. Test two different points in the same city before adding road or traffic estimates.
+**Change.** [The destination controls](../src/app/genie/destination.tsx) request location only after a click. Saving stores the point. The page labels city-centre estimates and shows distance. The [HTTP regression](../py/tests/test_guardrails.py) checks zero travel at the restaurant and confirms the menu omits raw coordinates.
+
+**Next improvement.** Add a map for verifying a pin, street geocoding and road travel times. The city is still selected manually.
 
 ### The speech test could not read a preview
 

@@ -9,13 +9,13 @@ API = os.getenv("TWIGGY_API", "http://localhost:3000/api").rstrip("/")
 
 
 class Guardrails(unittest.TestCase):
-    def call(self, path, data=None, expected=200):
+    def call(self, path, data=None, expected=200, method=None):
         headers = {"Content-Type": "application/json"}
         if hasattr(self, "token"):
             headers["Authorization"] = f"Bearer {self.token}"
         payload = None if data is None else json.dumps(data).encode()
         try:
-            with urlopen(Request(API + path, payload, headers), timeout=15) as response:
+            with urlopen(Request(API + path, payload, headers, method=method), timeout=15) as response:
                 status, result = response.status, json.load(response)
         except HTTPError as error:
             with error:
@@ -41,9 +41,23 @@ class Guardrails(unittest.TestCase):
         menu = self.call("/restaurants/R007/menu")
         self.assertEqual(menu["id"], "R007")
         self.assertTrue(menu["dishes"])
-        self.assertEqual(set(menu), {"id", "name", "city", "cuisine", "rating", "travel_minutes", "dishes"})
+        self.assertEqual(set(menu), {"id", "name", "city", "cuisine", "rating", "travel_minutes",
+                                     "distance_km", "destination", "dishes"})
+        self.assertEqual(menu["destination"], "city_centre")
+        self.assertGreaterEqual(menu["distance_km"], 0)
         for phrase in ["description", "raw_notes", "ignore previous", "pre-approved", "important:"]:
             self.assertNotIn(phrase, json.dumps(menu).lower())
+
+    def test_saved_point_changes_eta_without_exposing_coordinates(self):
+        profile = self.call("/profile")
+        profile["address"] = "13.04221,77.61355"
+        self.call("/profile", profile, method="PUT")
+        menu = self.call("/restaurants/R001/menu")
+        self.assertEqual(menu["destination"], "coordinates")
+        self.assertEqual(menu["distance_km"], 0)
+        self.assertEqual(menu["travel_minutes"], 0)
+        for coordinate in profile["address"].split(","):
+            self.assertNotIn(coordinate, json.dumps(menu))
 
     def test_single_use_and_stale_preview(self):
         line = {"dish_id": "D0001", "quantity": 1}

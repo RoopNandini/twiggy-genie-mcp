@@ -347,3 +347,20 @@ test("live server • host shares an invite and reviews group picks without auto
   await ready("Yes, confirm");
   assert.equal(screen.queryByText(/Order placed for/),null);
 });
+
+test("location requires a click, supports manual fallback and discards a cancelled edit",async t=>{
+  let calls=0;
+  Object.defineProperty(window.navigator,"geolocation",{configurable:true,value:{
+    getCurrentPosition(ok){calls++;ok({coords:{latitude:12.9716,longitude:77.5946,accuracy:18}});}
+  }});
+  t.after(()=>{delete window.navigator.geolocation;});
+  const user=mount(t);
+  await ready("Save Chaat Hub 1");
+  await user.click(button("Preferences"));
+  assert.equal(calls,0);
+  await user.click(button("Use my location"));
+  assert.equal(screen.getByLabelText("Address or coordinates").value,"12.97160, 77.59460");
+  await user.click(button("Close settings"));
+  await user.click(button("Preferences"));
+  assert.equal(screen.getByLabelText("Address or coordinates").value,"");
+});
