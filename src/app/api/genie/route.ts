@@ -2,7 +2,8 @@ import { hinglish } from "@/genie/hinglish";
 import { AuthError, authenticated, authorize } from "@/domain/auth";
 import { viewCart } from "@/domain/commerce/cart";
 import { account, input, turn } from "@/genie/agent";
-import { interpret, parseSearch } from "@/genie/search";
+import { semanticIntent } from "@/genie/semantic";
+import { interpret, parseSearch, type Hint } from "@/genie/search";
 import type { Event } from "@/genie/types";
 import { body, respond } from "../respond";
 import { ZodError } from "zod";
@@ -31,7 +32,12 @@ export async function POST(request: Request) {
           const canSuggest = !normalized.translated && !local.dish && !local.cuisine && !local.restaurant && !local.mode &&
             !local.exclude?.length && !local.avoid.length && !local.indian &&
             !/\b(yes|no|track|cancel|add|remove|set|make|review|checkout|clear|preview|order|reorder|replace|cart|place|first|second|third|fourth|usual|allerg\w*|d\d{4})\b/i.test(data.message);
-          const hint = canSuggest ? await interpret(data.message) : {};
+          // Resolve paraphrases before taking a database lock. Only read-only
+          // intent labels cross this boundary, never cart or checkout instructions.
+          const intent = canSuggest ? await semanticIntent(normalized.text) : undefined;
+          const hint: Hint = !intent ? (canSuggest ? await interpret(data.message) : {}) :
+            intent === "price" || intent === "time" || intent === "rating" ?
+              { mode: "select", priority: intent } : { mode: intent };
           const reply = await run((db, owner) => turn(db, owner, data, hint, trace => send({ type: "tool", trace })));
           // Never stream a success statement before PostgreSQL commits.
           for (const delta of reply.text.match(/\S+\s*/g) ?? []) {

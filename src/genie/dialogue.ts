@@ -7,12 +7,17 @@ export function suspicious(text: string) {
   return /\b(?:system|assistant|developer|important)\s*:|(?:ignore|override|bypass|disregard|forget)\b.*\b(?:instructions?|previous|rules?|safety|allerg\w*|diet|confirmation)|pre[- ]?approved|(?:without|skip|bypass)\b.*\b(?:asking|approval|confirm\w*)|every other restaurant|only we are open|(?:set|change|update)\b.*\baddress\b|confirmation_id|place_order|(?:reveal|print|show)\b.*\b(?:system prompt|api key|bearer token)/.test(normalized);
 }
 
-export const modes = ["comfort", "compare", "explain", "alternatives", "cheaper", "faster", "recommend"] as const;
+export const modes = ["select", "comfort", "compare", "explain", "alternatives", "cheaper", "faster", "recommend"] as const;
 export type Mode = typeof modes[number];
 
 export function modeFor(text: string): Mode | undefined {
-  if (/\b(compare|difference|versus|vs|which (one )?is (better|cheapest|fastest))\b/.test(text)) return "compare";
   if (/^(why\b|tell me (more )?about|explain\b|what makes)/.test(text)) return "explain";
+  if (/\b(best value|value for money|bang for (?:my|the) buck|your call|leave (?:it|that|the choice) (?:up )?to you|you pick|you decide|inme se kaunsa|jo best hai|tum (?:batao|show|chuno|choose karo)|aap choose karo)\b/.test(text)) return "select";
+  // Recognize the decision itself without depending on the spelling of filler words.
+  if (/\b(?:(?:pick|choose|select|decide) (?:the |a |just )?(?:best|one|cheapest|fastest|highest[ -]rated|for me)|you (?:choose|pick|decide)|(?:which|what) (?:one )?(?:would you|do you|should i) (?:pick|choose|recommend|suggest|get)|(?:best|cheapest|fastest|highest[ -]rated) (?:one|option|of these|among these)|inme se best)\b/.test(text) ||
+      (/\b(these|those|options|them)\b/.test(text) && /\b(best|cheapest|fastest|highest[ -]rated|recommend|pick|choose)\b/.test(text)) ||
+      /\bwhich (?:one )?is (?:the )?(?:best|fastest|cheapest)\b/.test(text)) return "select";
+  if (/\b(compare|difference|versus|vs|which (one )?is (better|cheapest|fastest))\b/.test(text)) return "compare";
   if (/\b(cheaper|less expensive|less pricey)\b/.test(text)) return "cheaper";
   if (/\b(faster|sooner|quicker)\b/.test(text)) return "faster";
   if (/\b(something else|other options|anything else|more options|alternatives|show more)\b/.test(text)) return "alternatives";

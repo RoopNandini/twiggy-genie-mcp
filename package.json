@@ -12,14 +12,17 @@
     "smoke": "node scripts/smoke.mjs",
     "test:mcp": "node --test tests/mcp.http.mjs",
     "test:genie": "node --test tests/genie.http.mjs",
-    "test:ui": "node --require tsx/cjs --test tests/storefront.dom.cjs"
+    "test:ui": "node --require tsx/cjs --test tests/storefront.dom.cjs",
+    "model:setup": "node scripts/setup-model.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
+    "@huggingface/tokenizers": "^0.3.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "lucide-react": "^1.95.0",
     "next": "^16.5.3",
+    "onnxruntime-node": "^1.31.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

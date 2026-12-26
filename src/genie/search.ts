@@ -14,7 +14,7 @@ const hints = z.strictObject({
   max_price: z.int().min(1).max(100000).optional(),
   max_eta: z.int().positive().max(300).optional(),
 });
-export type Hint = z.infer<typeof hints>;
+export type Hint = z.infer<typeof hints> & { priority?: "price" | "time" | "rating" };
 export type Search = Hint & {
   exclude?: string[]; indian?: boolean; modelAssisted?: boolean;
   diet?: Profile["diet"]; spice?: number; avoid: string[]; restaurant?: string;
@@ -31,7 +31,7 @@ export function count(value: string) {
 // The optional model has no tool credentials or authority to mutate the cart.
 export async function interpret(message: string): Promise<Hint> {
   const { GENIE_MODEL_URL, GENIE_MODEL, GENIE_MODEL_KEY } = process.env;
-  if (!GENIE_MODEL_URL || !GENIE_MODEL || suspicious(message) ||
+  if (modeFor(message.toLowerCase()) === "select" || !GENIE_MODEL_URL || !GENIE_MODEL || suspicious(message) ||
       /@|https?:|[0-9]{8,}|bearer |password|api[_ ]?key|\baddress\b/i.test(message)) return {};
   try {
     const response = await fetch(GENIE_MODEL_URL, {
@@ -80,12 +80,12 @@ export function parseSearch(message: string, hint: Hint = {}, previous?: Search)
   const restaurantOnly = restaurant && dish && restaurant.includes(dish.toLowerCase()) &&
     !text.replace(restaurant, "").includes(dish.toLowerCase());
   const mode = modeFor(text) ?? hint.mode;
-  const refine = previous && !restaurant && ((!dish && !cuisine && (!!mode || !!money || !!eta || !!avoid.length || !!exclude.length ||
+  const refine = previous && (mode === "select" || (!restaurant && ((!dish && !cuisine && (!!mode || !!money || !!eta || !!avoid.length || !!exclude.length ||
     /\b(instead|only|without|spicier|mild|indian|cheapest|fastest|for two)\b/.test(text))) ||
-    (previous.mode === "comfort" && !dish));
+    (previous.mode === "comfort" && !dish))));
   const base = refine ? previous : undefined;
   return {
-    mode, modelAssisted: Object.keys(hint).length > 0,
+    mode, priority: hint.priority, modelAssisted: Object.keys(hint).length > 0,
     exclude: [...new Set([...(base?.exclude ?? []), ...exclude])],
     indian: cuisine ? false : /\bindian\b/.test(text) || base?.indian,
     dish: restaurantOnly ? undefined : dish ?? (cuisine || restaurant ? undefined : base?.dish ?? hint.dish),
@@ -97,8 +97,8 @@ export function parseSearch(message: string, hint: Hint = {}, previous?: Search)
     max_eta: eta ? Number(eta[1]) : base?.max_eta ?? hint.max_eta,
     min_rating: rating ? Number(rating[1]) : base?.min_rating,
     spice: /not spicy|mild/.test(text) ? 0 : /spicy|spicier/.test(text) ? 4 : base?.spice,
-    fastest: /fast|quick|soon/.test(text) || base?.fastest,
-    cheapest: /cheap|affordable|budget|not.*expensive/.test(text) || base?.cheapest,
+    fastest: /fast|quick|soon/.test(text) || (!hint.priority && base?.fastest),
+    cheapest: /cheap|affordable|not.*expensive/.test(text) || (!hint.priority && base?.cheapest),
   };
 }
 

@@ -11,6 +11,7 @@ import { labels } from "@/domain/commerce/labels";
 import { blocked } from "@/domain/commerce/safety";
 import { commerceServer } from "@/mcp/server";
 import { count, numberWord, parseSearch, rank, type Hint, type Search } from "./search";
+import { recommend } from "./recommend";
 import { describe, suspicious } from "./dialogue";
 import type { Cart, Choice, Order, Profile, Reply, Restaurant, Trace } from "./types";
 
@@ -21,6 +22,7 @@ export const input = z.strictObject({
 type Input = z.infer<typeof input>;
 interface Context {
   choices?: Choice[];
+  shortlist?: Choice[];
   query?: Search;
   pending?: { nonce: string; id: string; total: number; high: boolean; second?: boolean };
   focus?: string;
@@ -105,13 +107,13 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
     if (replace) await edit("clear");
     await tool("add_to_cart", { dish_id: dishId, quantity });
     state.focus = dishId;
-    delete state.choices;
+    delete state.choices; delete state.shortlist;
     return review("Added. ");
   }
 
   async function respond(): Promise<Reply> {
     if (suspicious(request.message) || suspicious(message)) {
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       return { text: "I can help you find food or review your cart. What would you like to eat?" };
     }
     if (/^(hi|hello|hey|help|what can you do)[!?.]*$/.test(message)) {
@@ -122,14 +124,14 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
       return { text: "This catalog has no vegan certification. Would you like to search for a different diet?" };
     }
     if (/\ballerg\w*/.test(message) && !parseSearch(message).avoid.length) {
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       return { text: "I can check only listed allergens and can’t verify this request. Please confirm ingredients with the restaurant. Which labeled allergen should I exclude?" };
     }
     if (query.avoid.length) state.avoid = [...new Set([...(state.avoid ?? []), ...query.avoid])];
     query.avoid = state.avoid ?? [];
     if (/^reset (?:chat|search)(?: filters)?$/.test(message)) {
       delete state.query;
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       delete state.seen;
       delete state.avoid;
       return { text: "Chat filters cleared. Your saved profile restrictions still apply. What would you like to eat?" };
@@ -161,7 +163,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
       for (const item of order.items) {
         await tool("add_to_cart", { dish_id: item.dish_id, quantity: item.quantity });
       }
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       state.focus = order.items.at(-1)?.dish_id;
       return review("Here’s your previous order at today’s prices. ");
     }
@@ -175,7 +177,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
     if (/^(clear|empty)( my| the)? cart$/.test(message)) {
       await edit("clear");
       delete state.focus;
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       delete state.query;
       return { text: "Your cart is empty." };
     }
@@ -225,6 +227,7 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
       const menu = await tool<Restaurant>("get_menu", { restaurant_id: query.restaurant.toUpperCase() });
       const choices = rank([menu], query, profile, favorite);
       state.query = query;
+      delete state.shortlist;
       state.choices = choices;
       return { text: choices.length ? "Here are my picks from " + menu.name + ". Which would you like?" :
         "No dishes match those filters. What should I change?", choices };
@@ -233,10 +236,16 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
     if (usual && !favorite) return { text: "I don’t have a previous dish to suggest yet. What are you craving?" };
     if (usual) query.dish = favorite;
     const mode = query.mode;
-    const previous = state.choices ?? [];
+    // A single recommendation is the target of "add it". Keep the full
+    // shortlist separately so a change of priority can reconsider all dishes.
+    const previous = (mode === "select" || mode === "compare") && state.choices?.length && state.shortlist ?
+      state.shortlist : state.choices ?? [];
+    if (mode === "select" && !previous.length && /\b(these|those|them|given options|available options)\b/.test(message)) {
+      return { text: "I don’t have a shortlist yet. What dish or cuisine should I pick from?" };
+    }
     if (mode === "comfort" && !query.cuisine && !query.indian && !query.dish) {
       state.query = query;
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       return { text: "Let’s find something comforting. Would you prefer an Indian meal or something sweet?" };
     }
     if ((mode === "explain" || mode === "compare") && !previous.length && !query.dish && !query.cuisine) {
@@ -269,18 +278,36 @@ export async function turn(db: PoolClient, owner: string, request: Input, hint: 
       const local = rank(available.filter(r => r.id === cart.restaurant_id), query, profile, favorite);
       if (local.length) options = local;
     }
-    if ((mode === "compare" || mode === "explain") && previous.length) {
+    if ((mode === "select" || mode === "compare" || mode === "explain") && previous.length) {
       const current = available.map(r => ({ ...r, dishes: r.dishes.filter(d => previous.some(p => p.id === d.id)) }));
       const eligible = rank(current, query, profile, favorite);
       options = previous.flatMap(p => eligible.filter(d => d.id === p.id));
     }
+    if (mode === "select") {
+      // Only consider freshly validated choices. A recommendation never changes the cart.
+      const budget = query.max_price ?? profile.default_budget;
+      const candidates = options.filter(d => d.price * query.quantity <= budget);
+      if (!candidates.length) {
+        state.choices = [];
+        delete state.shortlist;
+        return { text: "I couldn’t find a match within ₹" + budget +
+          ". Which dish or budget should I try next?", choices: [] };
+      }
+      const { best, text } = recommend(candidates, query, message);
+      state.query = query;
+      state.shortlist = options;
+      state.choices = [best];
+      state.seen = [...new Set([...(state.seen ?? []), ...previous.map(d => d.name)])];
+      return { text, choices: [best] };
+    }
     if (!options.length && previous.length && (mode === "cheaper" || mode === "faster")) {
       const reference = mode === "cheaper" ? "₹" + previous[0].price * query.quantity : previous[0].eta_minutes + " min";
-      delete state.choices;
+      delete state.choices; delete state.shortlist;
       return { text: "The first option was " + reference + ". I couldn’t find anything " + mode +
         " with those filters. Would you like to try a different dish?" };
     }
     state.seen = [...skip];
+    if (mode !== "explain") delete state.shortlist;
     state.choices = options;
     state.query = query;
     if (!options.length) return { text: "I couldn’t find a matching dish within your preferences. What would you like to change?" };

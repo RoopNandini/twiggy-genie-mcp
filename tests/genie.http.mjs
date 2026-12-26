@@ -258,3 +258,81 @@ test("Hinglish search, allergy, selection and literal consent", async ()=>{
   assert.ok((await say(a,"yes",check.approval)).order);
   assert.ok((await say(a,"mera order kaha hai")).tools.includes("track_order"));
 });
+
+test("delegate a choice from the last shortlist, then explicitly add it", async () => {
+  const user = await guest();
+  const list = await say(user, "South Indian under ₹400");
+  assert.ok(list.choices.length > 1);
+  const pick = await say(user, "choose the best one ogf the givren available options");
+  assert.equal(pick.choices?.length, 1, pick.text);
+  const best = [...list.choices].sort((a,b) => b.rating-a.rating || a.price-b.price || a.eta_minutes-b.eta_minutes)[0];
+  assert.equal(pick.choices[0].id, best.id);
+  assert.ok(pick.text.includes(best.name) && pick.text.includes(best.rating + "/5"));
+  assert.equal(pick.approval, undefined);
+  assert.deepEqual(pick.cart.items, []);
+  const added = await say(user, "add it");
+  assert.equal(added.cart.items[0].dish_id, best.id);
+  assert.ok(added.approval);
+});
+
+test("delegated picks respect new constraints and never substitute unrelated items", async () => {
+  const user = await guest();
+  const list = await say(user, "South Indian under ₹400");
+  const none = await say(user, "pick the best of these under ₹2");
+  assert.ok(!none.choices?.length);
+  assert.deepEqual(none.cart.items, []);
+  const fresh = await say(user, "South Indian under ₹400");
+  const cheap = await say(user, "which of these is cheapest?");
+  assert.equal(cheap.choices?.length, 1, cheap.text);
+  assert.equal(cheap.choices[0].price, Math.min(...fresh.choices.map(d=>d.price)));
+  assert.ok(list.choices.some(d=>d.id === cheap.choices[0].id));
+  assert.deepEqual(cheap.cart.items, []);
+});
+
+test("Pick for me keeps servings and exclusions from the previous turn", async () => {
+  const user = await guest();
+  const list = await say(user, "South Indian for two under ₹900 without paneer");
+  assert.ok(list.choices.length > 1);
+  const reply = await say(user, "Pick for me");
+  assert.equal(reply.choices?.length, 1, reply.text);
+  const [pick] = reply.choices;
+  assert.ok(list.choices.some(d=>d.id === pick.id));
+  assert.ok(!/paneer/i.test(pick.name));
+  assert.ok(reply.text.includes("₹" + 2*pick.price + " for 2"));
+  assert.deepEqual(reply.cart.items, []);
+  assert.equal((await say(user, "add it")).cart.items[0].quantity, 2);
+});
+
+test("changing priorities reconsiders the shortlist and never grants consent", async () => {
+  const user = await guest();
+  const list = await say(user, "South Indian under ₹400");
+  const all = list.choices;
+  const pick = await say(user, "I'll leave it up to you");
+  assert.equal(pick.choices[0].rating, Math.max(...all.map(d => d.rating)));
+  const value = await say(user, "Which has the best value for money?");
+  assert.equal(value.choices.length, 1);
+  assert.equal(value.choices[0].rating / value.choices[0].price, Math.max(...all.map(d=>d.rating/d.price)));
+  assert.deepEqual(value.cart.items, []);
+  assert.equal((await say(user, "yes")).order, undefined);
+  const compare = await say(user, "compare those");
+  assert.deepEqual(compare.choices.map(d=>d.id), all.map(d=>d.id));
+});
+
+test("local language model handles unseen paraphrases in a conversation",
+  {skip: process.env.TEST_GENIE_MODEL !== "1"}, async () => {
+  const user = await guest();
+  const all = (await say(user, "South Indian under ₹400")).choices;
+  for (const [ask,key,extreme] of [
+    ["Which one would you personally go for?", "rating", Math.max],
+    ["Which would hurt my wallet the least?", "price", Math.min],
+    ["I have to run soon", "eta_minutes", Math.min],
+  ]) {
+    const result = await say(user, ask);
+    assert.equal(result.choices?.length, 1, result.text);
+    const [d] = result.choices;
+    assert.ok(all.some(c=>c.id === d.id));
+    assert.equal(d[key],extreme(...all.map(c=>c[key])));
+    assert.deepEqual(result.cart.items, []);
+    assert.equal(result.approval,undefined);
+  }
+});

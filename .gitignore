@@ -23,3 +23,6 @@ py/eval_results/run-*.json
 .vercel/
 .render/
 *.env
+
+# Local MiniLM weights, downloaded by npm run model:setup
+.genie-model/

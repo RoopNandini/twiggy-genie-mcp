@@ -283,7 +283,7 @@ export default function Genie() {
                   </div>;
                 })}
                 {last && !disabled && !!t.choices?.length && <div className="followups">
-                  {["Compare those", "Anything cheaper?", "Something else"].map(q => <button key={q} onClick={() => send(q)}>{q}</button>)}
+                  {[...(t.choices.length > 1 ? ["Pick for me", "Compare those"] : []), "Anything cheaper?", "Something else"].map(q => <button key={q} onClick={() => send(q)}>{q}</button>)}
                 </div>}
                 {last && approval && <div className="actions">
                   <button className="primary" disabled={disabled} onClick={() => send("yes")}><Check size={16}/>Yes, confirm</button>
